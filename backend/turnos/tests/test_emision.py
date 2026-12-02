@@ -24,7 +24,7 @@ from flujos.models import Flujo
 from flujos.publicacion import publicar
 from flujos.tests.test_definicion import flujo_valido
 from pacientes.models import FichaPaciente
-from turnos import reloj
+from turnos import emision, reloj
 from turnos.models import EstadoTurno, Turno
 
 if TYPE_CHECKING:
@@ -155,6 +155,27 @@ class TestIdempotencia:
         assert otro.emitir(RUTA_FARMACIA, clave=clave).json()["codigo"] == "B002"
 
 
+class TestRecuperacionDeCarrera:
+    def test_si_otro_reintento_gano_la_carrera_devuelve_su_turno(
+        self, totem: Totem, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Abre a propósito la ventana entre la verificación inicial y la inserción."""
+        clave = str(uuid.uuid4())
+        totem.emitir(RUTA_MUESTRAS, RUT, clave=clave)
+        original = emision._ya_emitido
+        llamadas: list[int] = []
+
+        def no_lo_ve_la_primera_vez(*args: Any) -> Turno | None:
+            llamadas.append(1)
+            return None if len(llamadas) == 1 else original(*args)
+
+        monkeypatch.setattr(emision, "_ya_emitido", no_lo_ve_la_primera_vez)
+        respuesta = totem.emitir(RUTA_MUESTRAS, RUT, clave=clave)
+        assert (respuesta.status_code, respuesta.json()["codigo"]) == (200, "A001")
+        assert Turno.objects.count() == 1
+        assert Evento.objects.filter(tipo=TipoEvento.EMISION).count() == 1
+
+
 class TestValidacion:
     def test_una_sesion_conserva_su_version_tras_publicar_otra(
         self, totem: Totem, flujo: Flujo, admin_user: User
@@ -180,7 +201,9 @@ class TestValidacion:
         [[], ["lab"], ["inexistente"], ["lab", "farmacia"], ["farmacia", "lab"], "farmacia"],
     )
     def test_ruta_que_no_termina_en_un_servicio_se_rechaza(self, totem: Totem, ruta: Any) -> None:
-        assert totem.emitir(ruta).status_code == 400
+        respuesta = totem.emitir(ruta)
+        assert respuesta.status_code == 400
+        assert "ruta" in respuesta.json()
         assert not Turno.objects.exists()
 
     @pytest.mark.parametrize(
@@ -199,6 +222,38 @@ class TestValidacion:
         assert respuesta.status_code == 400
         assert error in respuesta.json()["campos"]["rut"]
         assert not Turno.objects.exists()
+
+    def test_el_rut_de_una_pantalla_anterior_llega_al_boton_de_servicio(
+        self, flujo: Flujo, admin_user: User, hora: Any
+    ) -> None:
+        """Categoría → RUT → servicio en una pantalla posterior (CP-05)."""
+        datos = copy.deepcopy(flujo_valido())
+        rut = next(p for p in datos["pantallas"] if p["id"] == "rut")
+        datos["pantallas"].append(
+            {"id": "servicios", "titulo": "Servicio", "botones": rut["botones"]}
+        )
+        rut["botones"] = [{"id": "seguir", "texto": "Continuar", "ir_a": "servicios"}]
+        flujo.borrador = datos
+        flujo.save()
+        publicar(flujo.pk, admin_user)
+        totem = Totem("Tótem 2", flujo)
+        respuesta = totem.emitir(["lab", "muestras", "seguir", "general"], RUT)
+        assert respuesta.status_code == 201
+        assert Turno.objects.get().ficha is not None
+        assert totem.emitir(["lab", "muestras", "seguir", "general"], {}).status_code == 400
+
+    def test_valida_todos_los_campos_aunque_uno_opcional_venga_vacio(
+        self, flujo: Flujo, admin_user: User, hora: Any
+    ) -> None:
+        datos = copy.deepcopy(flujo_valido())
+        rut = next(p for p in datos["pantallas"] if p["id"] == "rut")
+        rut["campos"].insert(0, {"id": "acompanante", "tipo": "rut", "etiqueta": "RUT acompañante"})
+        flujo.borrador = datos
+        flujo.save()
+        publicar(flujo.pk, admin_user)
+        respuesta = Totem("Tótem 2", flujo).emitir(RUTA_MUESTRAS, {"rut": "12.345.678-4"})
+        assert respuesta.status_code == 400
+        assert set(respuesta.json()["campos"]) == {"rut"}
 
     def test_datos_que_el_flujo_no_pide_se_rechazan(self, totem: Totem) -> None:
         respuesta = totem.emitir(RUTA_FARMACIA, {"rut": "12.345.678-5"})
@@ -259,7 +314,7 @@ class TestFichaYBitacora:
         evento = Evento.objects.get(tipo=TipoEvento.EMISION)
         assert (evento.turno, evento.dispositivo) == (turno, turno.dispositivo)
         assert evento.momento == reloj.ahora()
-        assert "12345678" not in str(evento.detalle)
+        assert evento.detalle == {"codigo": "A001", "servicio": "A"}
 
 
 class TestAcceso:

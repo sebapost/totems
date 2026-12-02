@@ -104,6 +104,8 @@ def test_la_publicacion_queda_en_la_bitacora(escenario: Escenario, admin: APICli
     evento = Evento.objects.get(tipo=TipoEvento.PUBLICACION_FLUJO)
     assert evento.usuario is not None and evento.usuario.username == "admin"
     assert evento.detalle == {"flujo": flujo.pk, "version": 1}
+    version = flujo.versiones.get()
+    assert version.publicada_por is not None and version.publicada_por.username == "admin"
 
 
 def test_totem_sin_flujo_publicado(escenario: Escenario) -> None:
@@ -128,6 +130,14 @@ def test_solo_un_totem_puede_tener_flujo(escenario: Escenario) -> None:
 
 
 class TestEditor:
+    def test_la_previsualizacion_de_un_borrador_roto_explica_el_error(
+        self, escenario: Escenario, admin: APIClient
+    ) -> None:
+        flujo = Flujo.objects.create(nombre="Hall", borrador={"inicio": "x"})
+        respuesta = admin.get(f"/admin/flujos/flujo/{flujo.pk}/previsualizar/")
+        assert "errornote" in respuesta.content.decode()
+        assert "pantallas" in respuesta.content.decode()
+
     def test_guardar_un_borrador_mal_formado_muestra_el_error(self, admin: APIClient) -> None:
         respuesta = admin.post(
             "/admin/flujos/flujo/add/", {"nombre": "Hall", "borrador": '{"inicio": "x"}'}

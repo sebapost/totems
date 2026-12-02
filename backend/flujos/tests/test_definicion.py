@@ -121,7 +121,7 @@ class TestLectura:
 
     @pytest.mark.parametrize("raiz", [None, [], "texto", 3])
     def test_la_raiz_debe_ser_un_objeto(self, raiz: Any) -> None:
-        with pytest.raises(DefinicionInvalida):
+        with pytest.raises(DefinicionInvalida, match=r"^Definición"):
             leer_definicion(raiz)
 
 
@@ -209,3 +209,99 @@ class TestPublicacion:
         errores = errores_de_publicacion(datos, CATALOGO)
         assert len(errores) == 1
         assert all(texto in errores[0] for texto in ("rut", "v1", "V3", "A"))
+
+
+class TestUbicacionDeLosErrores:
+    """Cada error de estructura identifica el paso (CP-03)."""
+
+    @pytest.mark.parametrize(
+        ("cambio", "ubicacion"),
+        [
+            (lambda d: d["pantallas"].append("texto"), "Pantalla"),
+            (lambda d: d["pantallas"].append({"titulo": "x", "botones": []}), "Pantalla"),
+            (lambda d: pantalla(d, "lab").update(botones="x"), "Pantalla «lab»"),
+            (lambda d: pantalla(d, "rut").update(campos="x"), "Pantalla «rut»"),
+            (lambda d: pantalla(d, "rut")["campos"].append("x"), "Pantalla «rut»"),
+            (lambda d: pantalla(d, "rut")["campos"][0].pop("id"), "Pantalla «rut»"),
+            (lambda d: pantalla(d, "rut")["campos"][0].pop("tipo"), "campo «rut»"),
+            (lambda d: pantalla(d, "rut")["campos"][0].pop("etiqueta"), "campo «rut»"),
+            (
+                lambda d: pantalla(d, "rut")["campos"].append(
+                    {"id": "rut", "tipo": "rut", "etiqueta": "Otra vez"}
+                ),
+                "Pantalla «rut», campos",
+            ),
+            (lambda d: pantalla(d, "lab")["botones"].append("x"), "Pantalla «lab»"),
+            (lambda d: pantalla(d, "lab")["botones"][0].pop("id"), "Pantalla «lab»"),
+            (lambda d: pantalla(d, "lab")["botones"][0].update(ir_a=""), "botón «muestras»"),
+            (
+                lambda d: pantalla(d, "inicio")["botones"][1].update(emitir="B"),
+                "botón «farmacia», emitir",
+            ),
+            (
+                lambda d: pantalla(d, "rut")["botones"][1]["emitir"].update(ventanilla=1),
+                "botón «v1»",
+            ),
+            (
+                lambda d: pantalla(d, "lab")["botones"].append(
+                    {"id": "muestras", "texto": "otra", "ir_a": "rut"}
+                ),
+                "Pantalla «lab», botones",
+            ),
+            (lambda d: d.update(pantallas="x"), "Definición"),
+            (lambda d: d.pop("inicio"), "Definición"),
+            (lambda d: d["pantallas"].append(copy.deepcopy(d["pantallas"][0])), "Pantallas"),
+        ],
+    )
+    def test_el_error_nombra_donde_ocurre(self, cambio: Any, ubicacion: str) -> None:
+        with pytest.raises(DefinicionInvalida) as error:
+            leer_definicion(con(cambio))
+        assert ubicacion in str(error.value)
+        assert not str(error.value).startswith("None")
+
+    @pytest.mark.parametrize(
+        ("segundos", "valido"), [(9, False), (10, True), (600, True), (601, False)]
+    )
+    def test_limites_de_inactividad(self, segundos: int, valido: bool) -> None:
+        datos = con(lambda d: d.update(inactividad_segundos=segundos))
+        if valido:
+            assert leer_definicion(datos).inactividad_segundos == segundos
+        else:
+            with pytest.raises(DefinicionInvalida):
+                leer_definicion(datos)
+
+
+def test_una_cadena_larga_hasta_el_servicio_es_valida() -> None:
+    """La emisión está a tres pantallas del inicio, sin atajos."""
+    datos = {
+        "inicio": "a",
+        "pantallas": [
+            {"id": "a", "titulo": "A", "botones": [{"id": "b", "texto": "B", "ir_a": "b"}]},
+            {"id": "b", "titulo": "B", "botones": [{"id": "c", "texto": "C", "ir_a": "c"}]},
+            {"id": "c", "titulo": "C", "botones": [{"id": "d", "texto": "D", "ir_a": "d"}]},
+            {
+                "id": "d",
+                "titulo": "D",
+                "botones": [{"id": "s", "texto": "S", "emitir": {"servicio": "A"}}],
+            },
+        ],
+    }
+    assert errores_de_publicacion(datos, CATALOGO) == []
+
+
+def test_un_ciclo_sin_salida_es_un_error() -> None:
+    datos = {
+        "inicio": "a",
+        "pantallas": [
+            {"id": "a", "titulo": "A", "botones": [{"id": "b", "texto": "B", "ir_a": "b"}]},
+            {"id": "b", "titulo": "B", "botones": [{"id": "a", "texto": "A", "ir_a": "a"}]},
+        ],
+    }
+    assert len(errores_de_publicacion(datos, CATALOGO)) == 2
+
+
+def test_el_borrador_inicial_de_un_flujo_nuevo_se_puede_leer() -> None:
+    from flujos.models import borrador_inicial
+
+    definicion = leer_definicion(borrador_inicial())
+    assert (definicion.inicio, definicion.inactividad_segundos) == ("inicio", 60)

@@ -74,6 +74,33 @@ La clave de las cuentas está en `CLAVE_DEMO`, en
 equipos se imprimen solo la primera vez. El comando se puede repetir sin
 duplicar datos y se niega a correr sin `DEBUG`.
 
+## Tótem (SPA)
+
+Instalar dependencias una vez (Node 24 con `corepack enable`):
+
+```bash
+cd frontend && pnpm install
+```
+
+Desarrollo con recarga automática en <http://localhost:5173/totem/>; las llamadas a
+`/api` se redirigen a Django en el puerto 8000:
+
+```bash
+cd frontend/totem && pnpm dev
+```
+
+La primera vez el tótem pide su token (el de `registrar_dispositivo` o el que imprime
+`cargar_demo`). Para el despliegue se compila y Caddy lo sirve en
+<https://localhost:8443/totem/>:
+
+```bash
+cd frontend && pnpm build
+```
+
+En el equipo real, el navegador se abre en modo quiosco con impresión silenciosa
+(Chrome o Edge con `--kiosk --kiosk-printing`) y la impresora térmica como
+predeterminada. El ticket se imprime a 80 mm.
+
 ## Configuración inicial
 
 1. En el admin, crear colas, servicios (prefijo de 1 a 3 mayúsculas y horario) y
@@ -113,6 +140,15 @@ cd backend && uv run pytest
 ```bash
 cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy .
 ```
+
+Frontend (pruebas y tipos de todas las SPA):
+
+```bash
+cd frontend && pnpm test && pnpm typecheck
+```
+
+Los casos del RUT viven en `tests/contratos/rut.json` y los usan las pruebas de
+ambos lados, para que la SPA y el servidor acepten exactamente lo mismo.
 
 Pruebas de mutación (lentas; un solo proceso porque comparten la base de pruebas):
 

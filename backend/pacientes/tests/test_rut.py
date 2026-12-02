@@ -11,9 +11,17 @@ import pytest
 
 from pacientes.rut import RutInvalido, parsear_rut
 
-CASOS = json.loads(
-    (Path(__file__).resolve().parents[3] / "tests" / "contratos" / "rut.json").read_text()
-)
+
+def _contrato(nombre: str) -> Path:
+    """Busca tests/contratos/<nombre> subiendo desde aquí; funciona también en copias."""
+    for carpeta in Path(__file__).resolve().parents:
+        ruta = carpeta / "tests" / "contratos" / nombre
+        if ruta.is_file():
+            return ruta
+    raise FileNotFoundError(f"No se encontró el contrato {nombre}.")
+
+
+CASOS = json.loads(_contrato("rut.json").read_text())
 
 
 @pytest.mark.parametrize(("entrada", "normalizado"), CASOS["validos"])

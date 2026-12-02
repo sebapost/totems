@@ -60,6 +60,6 @@ disallow_untyped_defs = false
 django_settings_module = "config.settings"
 
 [tool.mutmut]
-source_paths = ["accesos/", "configuracion/", "dispositivos/"]
+source_paths = ["accesos/", "configuracion/", "dispositivos/", "pacientes/", "flujos/", "turnos/", "auditoria/"]
 do_not_mutate = ["*/migrations/*", "*/tests/*", "*/apps.py"]
 also_copy = ["config/", "conftest.py", "aceptacion/", "manage.py"]

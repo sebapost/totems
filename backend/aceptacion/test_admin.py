@@ -41,3 +41,30 @@ def test_los_listados_muestran_cada_registro(
 def test_un_equipo_no_se_da_de_alta_desde_el_admin(admin: APIClient) -> None:
     # El alta entrega un token que solo muestra el comando registrar_dispositivo.
     assert admin.get("/admin/dispositivos/dispositivo/add/").status_code == 403
+
+
+@pytest.mark.parametrize("ruta", ["turnos/turno", "auditoria/evento"])
+def test_turnos_y_bitacora_son_de_solo_lectura(admin: APIClient, ruta: str) -> None:
+    from django.contrib import admin as sitio
+
+    from auditoria.models import Evento
+    from turnos.models import Turno
+
+    modelo = {"turnos/turno": Turno, "auditoria/evento": Evento}[ruta]
+    modelo_admin = sitio.site._registry[modelo]
+    peticion = admin.get(f"/admin/{ruta}/").wsgi_request
+    assert admin.get(f"/admin/{ruta}/add/").status_code == 403
+    assert not modelo_admin.has_change_permission(peticion)
+    assert not modelo_admin.has_delete_permission(peticion)
+
+
+def test_las_versiones_publicadas_no_se_crean_a_mano(admin: APIClient) -> None:
+    """Solo la acción Publicar, que valida el flujo, crea versiones."""
+    from django.contrib import admin as sitio
+
+    from flujos.models import Flujo
+
+    inline = sitio.site._registry[Flujo].get_inline_instances(admin.get("/admin/").wsgi_request)[0]
+    flujo = Flujo.objects.create(nombre="Hall")
+    peticion = admin.get(f"/admin/flujos/flujo/{flujo.pk}/change/").wsgi_request
+    assert not inline.has_add_permission(peticion, flujo)

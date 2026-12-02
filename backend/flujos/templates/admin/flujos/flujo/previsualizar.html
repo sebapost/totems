@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Borrador sin publicar. Cada botón lleva a su pantalla dentro de esta página.</p>
+{% if error %}
+  <p class="errornote">{{ error }}</p>
+{% else %}
+  {% for pantalla in definicion.pantallas.values %}
+    <fieldset class="module aligned" id="pantalla-{{ pantalla.id }}" style="margin-bottom:1.5em">
+      <h2>{% if pantalla.id == definicion.inicio %}Inicio · {% endif %}{{ pantalla.titulo }}</h2>
+      {% for campo in pantalla.campos %}
+        <div class="form-row">
+          <label>{{ campo.etiqueta }}{% if campo.obligatorio %} *{% endif %}</label>
+          <input type="text" disabled placeholder="{{ campo.tipo|upper }}">
+        </div>
+      {% endfor %}
+      <div class="form-row">
+        {% for boton in pantalla.botones %}
+          {% if boton.accion.pantalla %}
+            <a class="button" href="#pantalla-{{ boton.accion.pantalla }}">{{ boton.texto }} →</a>
+          {% else %}
+            {% with servicio=boton.accion.servicio ventanilla=boton.accion.ventanilla %}
+            <span class="button default" title="Emite un turno">
+              {{ boton.texto }} · emite {% for prefijo, nombre in servicios.items %}{% if prefijo == servicio %}{{ nombre }}{% endif %}{% endfor %}
+              {% if ventanilla %}en {% for nombre, rotulo in ventanillas.items %}{% if nombre == ventanilla %}{{ rotulo }}{% endif %}{% endfor %}{% endif %}
+            </span>
+            {% endwith %}
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+{% endif %}
+{% endblock %}

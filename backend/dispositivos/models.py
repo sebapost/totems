@@ -21,6 +21,14 @@ class Dispositivo(models.Model):
     tipo = models.CharField(max_length=10, choices=TipoDispositivo.choices)
     huella_token = models.CharField(max_length=64, unique=True, editable=False)
     activo = models.BooleanField(default=True, editable=False)
+    flujo = models.ForeignKey(
+        "flujos.Flujo",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="totems",
+        help_text="Solo tótems. Varios tótems pueden compartir un flujo.",
+    )
     registrado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -28,7 +36,11 @@ class Dispositivo(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(tipo__in=TipoDispositivo.values), name="dispositivo_tipo_valido"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(flujo__isnull=True) | models.Q(tipo=TipoDispositivo.TOTEM),
+                name="solo_totems_con_flujo",
+            ),
         ]
 
     def __str__(self) -> str:

@@ -7,7 +7,8 @@ from dispositivos.models import Dispositivo
 
 @admin.register(Dispositivo)
 class DispositivoAdmin(admin.ModelAdmin[Dispositivo]):
-    list_display = ["nombre", "tipo", "activo", "registrado_en"]
+    list_display = ["nombre", "tipo", "flujo", "activo", "registrado_en"]
+    list_editable = ["flujo"]
     list_filter = ["tipo", "activo"]
     search_fields = ["nombre"]
     actions = ["revocar"]

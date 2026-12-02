@@ -1,0 +1,48 @@
+"""Bitácora (sección 9 de la EETT).
+
+Cada evento lleva hora del servidor, su responsable (usuario o equipo) y, si
+corresponde, el turno por su identificador interno. Nunca guarda el RUT.
+"""
+
+from typing import Any
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+
+class TipoEvento(models.TextChoices):
+    EMISION = "emision", "Emisión de turno"
+    PUBLICACION_FLUJO = "publicacion_flujo", "Publicación de flujo"
+
+
+class Evento(models.Model):
+    tipo = models.CharField(max_length=30, choices=TipoEvento.choices)
+    momento = models.DateTimeField(default=timezone.now, editable=False)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    dispositivo = models.ForeignKey(
+        "dispositivos.Dispositivo",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    detalle = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-momento", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(usuario__isnull=False) | models.Q(dispositivo__isnull=False),
+                name="evento_con_responsable",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_tipo_display()} · {self.momento:%Y-%m-%d %H:%M:%S}"
+
+    @classmethod
+    def registrar(cls, tipo: TipoEvento, **campos: Any) -> "Evento":
+        return cls.objects.create(tipo=tipo, **campos)

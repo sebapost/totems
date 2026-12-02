@@ -21,6 +21,11 @@ body { margin: 0; min-height: 100vh; background: var(--fondo); cursor: none; }
 
 .paneles { flex: 1; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2vw; }
 .panel { background: var(--panel); border-radius: 0.6em; padding: 1em; overflow: hidden; }
+/* Pantalla vertical o angosta: los paneles se apilan para no cortar códigos ni horas. */
+@media (max-aspect-ratio: 1/1) {
+  :root { font-size: clamp(16px, 2.6vw, 34px); }
+  .paneles { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+}
 h2 { margin: 0 0 0.6em; font-size: 1.4rem; color: var(--tenue); text-transform: uppercase; letter-spacing: 0.08em; }
 h3 { margin: 0.6em 0 0.3em; font-size: 1rem; color: var(--tenue); }
 

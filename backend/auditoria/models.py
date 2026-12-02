@@ -15,6 +15,12 @@ class TipoEvento(models.TextChoices):
     EMISION = "emision", "Emisión de turno"
     PUBLICACION_FLUJO = "publicacion_flujo", "Publicación de flujo"
     APERTURA_JORNADA = "apertura_jornada", "Apertura de jornada"
+    ASIGNACION = "asignacion", "Asignación a ventanilla"
+    LLAMADO = "llamado", "Llamado"
+    REPETICION_LLAMADO = "repeticion_llamado", "Repetición del llamado"
+    INICIO_ATENCION = "inicio_atencion", "Inicio de atención"
+    FIN_ATENCION = "fin_atencion", "Fin de atención"
+    INASISTENCIA = "inasistencia", "Inasistencia"
 
 
 class Evento(models.Model):

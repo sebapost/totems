@@ -4,6 +4,7 @@ V1 y V2 atienden el servicio A; V3 atiende solo el servicio B.
 """
 
 import threading
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, time
@@ -18,6 +19,7 @@ from accesos.models import AutorizacionPuesto, Rol
 from accesos.roles import asignar_rol
 from configuracion.models import Cola, Servicio, Ventanilla
 from turnos import reloj
+from turnos.models import Turno
 
 CLAVE = "clave-de-prueba-123"
 
@@ -127,3 +129,32 @@ def simultaneamente[R](acciones: list[Callable[[], R]]) -> list[R]:
     for hilo in hilos:
         hilo.join()
     return resultados
+
+
+def turno_en_cola(
+    servicio: Servicio, emitido_en: datetime, ventanilla_fija: Ventanilla | None = None
+) -> Turno:
+    """Turno pendiente sin pasar por el tótem, para probar la atención con horas exactas."""
+    from dispositivos.models import Dispositivo, TipoDispositivo
+    from flujos.models import Flujo, VersionFlujo
+
+    totem, _ = Dispositivo.objects.get_or_create(
+        nombre="Tótem de prueba", defaults={"tipo": TipoDispositivo.TOTEM, "huella_token": "0" * 64}
+    )
+    flujo, _ = Flujo.objects.get_or_create(nombre="Prueba", defaults={"borrador": {}})
+    version, _ = VersionFlujo.objects.get_or_create(
+        flujo=flujo, numero=1, defaults={"definicion": {}}
+    )
+    numero = Turno.objects.filter(servicio=servicio).count() + 1
+    return Turno.objects.create(
+        codigo=f"{servicio.prefijo}{numero:03d}",
+        servicio=servicio,
+        cola=servicio.cola,
+        ventanilla_fija=ventanilla_fija,
+        emitido_en=emitido_en,
+        dia=emitido_en.date(),
+        numero=numero,
+        dispositivo=totem,
+        clave_emision=uuid.uuid4(),
+        version_flujo=version,
+    )

@@ -21,3 +21,9 @@ si el código usa un nombre, es este.
 | **Ámbito del dispositivo** | Un dispositivo solo consulta sus propios datos y solo las operaciones de su tipo. Nunca accede a la API de usuarios. | `dispositivos.permisos` |
 | **Revocar dispositivo** | Desactivar el equipo. Su token deja de ser aceptado. | `Dispositivo.revocar()` |
 | **Jornada** | Período de atención abierto por un supervisor o por un usuario con el permiso `abrir_jornada`. El ámbito inicial es todo el hospital: hay a lo más una jornada activa, y abrirla de nuevo, aun en paralelo, recupera la misma. Sin jornada activa no se asignan turnos. | `atencion.Jornada` |
+| **Turno elegible** | Turno pendiente de un servicio que el puesto atiende, sin reserva o reservado a ese mismo puesto. | `atencion.operacion.elegibles` |
+| **Orden de cola (cronológico)** | Orden de emisión; a igual hora de emisión gana el turno registrado primero (identificador interno menor). | `ORDEN_DE_COLA` |
+| **Asignación** | Entrega de un turno a un puesto. Es un evento distinto del llamado. En S3 la pide el operador ("solicitar siguiente"); la regla aplicada queda en la bitácora. | `TipoEvento.ASIGNACION` |
+| **Turno en curso** | El turno asignado, llamado o en atención de un puesto. Cada puesto tiene a lo más uno; la base lo impone. | `turnos.models.EN_CURSO` |
+| **Llamado / repetir llamado** | Publicar en la sala el código y el destino. Repetirlo conserva el código y registra otro evento; la hora del último llamado queda en el turno. | `Turno.llamado_en` |
+| **Inasistencia (ausente)** | El paciente llamado no se presentó. | `EstadoTurno.AUSENTE` |

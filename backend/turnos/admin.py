@@ -10,7 +10,7 @@ from turnos.models import Turno
 class TurnoAdmin(admin.ModelAdmin[Turno]):
     """Consulta de turnos. Se gestionan desde la ventanilla, no desde aquí."""
 
-    list_display = ["codigo", "servicio", "estado", "emitido_en", "ventanilla_fija", "dispositivo"]
+    list_display = ["codigo", "servicio", "estado", "emitido_en", "ventanilla_fija", "ventanilla"]
     list_filter = ["estado", "servicio", "dia"]
     search_fields = ["codigo"]
     exclude = ["ficha", "clave_emision"]

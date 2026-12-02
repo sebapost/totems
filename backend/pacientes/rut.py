@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-_FORMATO = re.compile(r"^0*(\d{1,8})-?([0-9K])$")
+_FORMATO = re.compile(r"^0*([0-9]{1,8})-?([0-9K])$")
 _SEPARADORES_IGNORADOS = re.compile(r"[.\s]")
 
 

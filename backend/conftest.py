@@ -80,3 +80,10 @@ def sesion(usuario: User) -> APIClient:
     )
     assert respuesta.status_code == 200, respuesta.content
     return cliente
+
+
+def equipo(token: str) -> APIClient:
+    """Cliente que se identifica como tótem o pantalla, como lo hará su SPA."""
+    cliente = APIClient()
+    cliente.credentials(HTTP_AUTHORIZATION=f"Dispositivo {token}")
+    return cliente

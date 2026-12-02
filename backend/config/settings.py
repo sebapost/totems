@@ -7,6 +7,11 @@ valores por omisión que coinciden con deploy/compose.yaml para desarrollo.
 import os
 from pathlib import Path
 
+import django_stubs_ext
+
+# Permite escribir ModelAdmin[Modelo] y similares, que exige mypy estricto.
+django_stubs_ext.monkeypatch()
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -98,6 +103,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
+        "dispositivos.autenticacion.AutenticacionDispositivo",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

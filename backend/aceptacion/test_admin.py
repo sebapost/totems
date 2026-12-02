@@ -43,14 +43,15 @@ def test_un_equipo_no_se_da_de_alta_desde_el_admin(admin: APIClient) -> None:
     assert admin.get("/admin/dispositivos/dispositivo/add/").status_code == 403
 
 
-@pytest.mark.parametrize("ruta", ["turnos/turno", "auditoria/evento"])
-def test_turnos_y_bitacora_son_de_solo_lectura(admin: APIClient, ruta: str) -> None:
+@pytest.mark.parametrize("ruta", ["turnos/turno", "auditoria/evento", "atencion/jornada"])
+def test_turnos_bitacora_y_jornadas_son_de_solo_lectura(admin: APIClient, ruta: str) -> None:
     from django.contrib import admin as sitio
 
+    from atencion.models import Jornada
     from auditoria.models import Evento
     from turnos.models import Turno
 
-    modelo = {"turnos/turno": Turno, "auditoria/evento": Evento}[ruta]
+    modelo = {"turnos/turno": Turno, "auditoria/evento": Evento, "atencion/jornada": Jornada}[ruta]
     modelo_admin = sitio.site._registry[modelo]
     peticion = admin.get(f"/admin/{ruta}/").wsgi_request
     assert admin.get(f"/admin/{ruta}/add/").status_code == 403

@@ -1,0 +1,22 @@
+# Glosario del dominio
+
+Términos usados en el código y en la EETT. Cada término tiene un solo significado;
+si el código usa un nombre, es este.
+
+| Término | Significado | En el código |
+|---|---|---|
+| **Servicio** | Prestación que el paciente elige en el tótem. Tiene nombre público, prefijo, horario de emisión y pertenece a una cola. | `configuracion.Servicio` |
+| **Prefijo** | Una a tres letras mayúsculas que inician el código público del turno (`A` en `A012`). Es único entre servicios para que los códigos sean distinguibles en cualquier pantalla. | `Servicio.prefijo` |
+| **Horario de emisión** | Intervalo `[apertura, cierre)` del mismo día en que el servicio admite nuevos turnos. No cruza la medianoche (parámetro a revisar con el hospital, sección 14). | `Servicio.hora_apertura`, `hora_cierre` |
+| **Servicio habilitado** | Si está deshabilitado no admite nuevas emisiones; los turnos ya emitidos siguen disponibles para gestión. | `Servicio.habilitado` |
+| **Cola** | Conjunto ordenado de turnos pendientes. Varios servicios pueden compartir una cola. | `configuracion.Cola` |
+| **Ventanilla / puesto** | Lugar físico de atención con nombre interno y rótulo público. Atiende solo los servicios autorizados. La EETT usa ambos términos como sinónimos. | `configuracion.Ventanilla` |
+| **Rótulo público** | Nombre de la ventanilla que se muestra en pantallas y llamados. | `Ventanilla.rotulo_publico` |
+| **Ventanilla elegible** | Ventanilla autorizada para atender un servicio. En S3/S4 se suma la disponibilidad (abierta, no pausada). | `Ventanilla.atiende(servicio)` |
+| **Rol** | Operador, Supervisor o Administrador. Se implementa con grupos de Django. | `accesos.Rol` |
+| **Autorización de puesto** | Permiso de un usuario para operar una ventanilla concreta. | `accesos.AutorizacionPuesto` |
+| **Puesto en uso** | La autorización que el operador eligió para trabajar. Un operador usa a lo sumo un puesto, y un puesto lo usa a lo sumo un operador. Revocar la autorización libera el puesto. | `AutorizacionPuesto.en_uso` |
+| **Revocar acceso (usuario)** | Desactivar la cuenta. Las sesiones abiertas dejan de autenticarse en la siguiente solicitud. | `User.is_active = False` |
+| **Dispositivo / equipo** | Tótem o pantalla registrado en el servidor, con identificador y token propios. | `dispositivos.Dispositivo` |
+| **Ámbito del dispositivo** | Un dispositivo solo consulta sus propios datos y solo las operaciones de su tipo. Nunca accede a la API de usuarios. | `dispositivos.permisos` |
+| **Revocar dispositivo** | Desactivar el equipo. Su token deja de ser aceptado. | `Dispositivo.revocar()` |

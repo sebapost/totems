@@ -1,0 +1,5 @@
+packages:
+  - "totem"
+  - "pantalla"
+  - "ventanilla"
+  - "shared"

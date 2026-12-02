@@ -3,7 +3,7 @@ from django.contrib import admin
 from configuracion.models import Cola, Servicio, Ventanilla
 
 
-class ServicioEnCola(admin.TabularInline):
+class ServicioEnCola(admin.TabularInline[Servicio, Cola]):
     model = Servicio
     extra = 0
     fields = ["prefijo", "nombre_publico", "habilitado"]
@@ -11,13 +11,13 @@ class ServicioEnCola(admin.TabularInline):
 
 
 @admin.register(Cola)
-class ColaAdmin(admin.ModelAdmin):
+class ColaAdmin(admin.ModelAdmin[Cola]):
     search_fields = ["nombre"]
     inlines = [ServicioEnCola]
 
 
 @admin.register(Servicio)
-class ServicioAdmin(admin.ModelAdmin):
+class ServicioAdmin(admin.ModelAdmin[Servicio]):
     list_display = [
         "prefijo",
         "nombre_publico",
@@ -32,7 +32,7 @@ class ServicioAdmin(admin.ModelAdmin):
 
 
 @admin.register(Ventanilla)
-class VentanillaAdmin(admin.ModelAdmin):
+class VentanillaAdmin(admin.ModelAdmin[Ventanilla]):
     list_display = ["nombre", "rotulo_publico"]
     search_fields = ["nombre", "rotulo_publico"]
     filter_horizontal = ["servicios"]

@@ -34,6 +34,7 @@ package = false
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 addopts = "--reuse-db -q"
+norecursedirs = [".venv", "mutants", "staticfiles"]
 
 [tool.ruff]
 line-length = 100
@@ -49,7 +50,7 @@ ignore = ["RUF012"]
 python_version = "3.13"
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-exclude = ["migrations/"]
+exclude = ["migrations/", "mutants/", "staticfiles/"]
 
 [[tool.mypy.overrides]]
 module = ["*.tests.*", "*.migrations.*"]
@@ -57,3 +58,8 @@ disallow_untyped_defs = false
 
 [tool.django-stubs]
 django_settings_module = "config.settings"
+
+[tool.mutmut]
+source_paths = ["accesos/", "configuracion/", "dispositivos/"]
+do_not_mutate = ["*/migrations/*", "*/tests/*", "*/apps.py"]
+also_copy = ["config/", "conftest.py", "aceptacion/", "manage.py"]

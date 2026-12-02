@@ -7,7 +7,7 @@ from django.db import connection
 from rest_framework.test import APIClient
 
 from accesos.models import AutorizacionPuesto, Rol
-from conftest import CrearUsuario, Escenario, sesion
+from conftest import CLAVE, CrearUsuario, Escenario, sesion
 
 pytestmark = pytest.mark.django_db
 
@@ -19,6 +19,23 @@ class TestSesion:
         respuesta = sesion(crear_usuario("ana", Rol.OPERADOR)).get("/api/auth/yo/")
         assert respuesta.json() == {"username": "ana", "roles": ["operador"]}
 
+    def test_login_responde_con_el_usuario_para_la_spa(
+        self, cliente: APIClient, crear_usuario: CrearUsuario
+    ) -> None:
+        crear_usuario("ana", Rol.SUPERVISOR)
+        respuesta = cliente.post(
+            "/api/auth/login/", {"username": "ana", "password": CLAVE}, format="json"
+        )
+        assert respuesta.json() == {"username": "ana", "roles": ["supervisor"]}
+
+    def test_login_sin_clave_explica_el_campo_faltante(
+        self, cliente: APIClient, crear_usuario: CrearUsuario
+    ) -> None:
+        crear_usuario("ana")
+        respuesta = cliente.post("/api/auth/login/", {"username": "ana"}, format="json")
+        assert respuesta.status_code == 400
+        assert "password" in respuesta.json()
+
     def test_login_con_clave_incorrecta_se_rechaza(
         self, cliente: APIClient, crear_usuario: CrearUsuario
     ) -> None:
@@ -27,6 +44,7 @@ class TestSesion:
             "/api/auth/login/", {"username": "ana", "password": "otra"}, format="json"
         )
         assert respuesta.status_code == 400
+        assert respuesta.json()["detail"]
         assert cliente.get("/api/auth/yo/").status_code == 403
 
     def test_logout_cierra_la_sesion(self, crear_usuario: CrearUsuario) -> None:
@@ -58,6 +76,14 @@ class TestPuestosAutorizados:
                 "en_uso": False,
             }
         ]
+
+    def test_el_listado_marca_el_puesto_en_uso(
+        self, escenario: Escenario, crear_usuario: CrearUsuario
+    ) -> None:
+        cliente = sesion(crear_usuario("ana", puestos=(escenario.v1, escenario.v2)))
+        cliente.put("/api/operador/puesto/", {"ventanilla": escenario.v2.pk})
+        en_uso = {p["nombre"]: p["en_uso"] for p in cliente.get("/api/operador/puestos/").json()}
+        assert en_uso == {"V1": False, "V2": True}
 
     def test_sin_rol_de_operador_no_accede(
         self, escenario: Escenario, crear_usuario: CrearUsuario
@@ -91,6 +117,7 @@ class TestElegirPuesto:
         ventanilla = escenario.v2.pk if destino == "v2" else 999_999
         respuesta = cliente.put("/api/operador/puesto/", {"ventanilla": ventanilla})
         assert respuesta.status_code == 403
+        assert respuesta.json()["detail"]
         assert cliente.get("/api/operador/puesto/").json()["nombre"] == "V1"
 
     def test_elegir_dos_veces_el_mismo_puesto_es_idempotente(
@@ -116,8 +143,12 @@ class TestElegirPuesto:
         ana = sesion(crear_usuario("ana", puestos=(escenario.v1,)))
         beto = sesion(crear_usuario("beto", puestos=(escenario.v1,)))
         ana.put("/api/operador/puesto/", {"ventanilla": escenario.v1.pk})
-        assert beto.put("/api/operador/puesto/", {"ventanilla": escenario.v1.pk}).status_code == 409
-        assert beto.get("/api/operador/puesto/").status_code == 404
+        respuesta = beto.put("/api/operador/puesto/", {"ventanilla": escenario.v1.pk})
+        assert respuesta.status_code == 409
+        assert respuesta.json()["detail"]
+        sin_puesto = beto.get("/api/operador/puesto/")
+        assert sin_puesto.status_code == 404
+        assert sin_puesto.json()["detail"]
 
     def test_dejar_el_puesto_lo_libera_y_es_idempotente(
         self, escenario: Escenario, crear_usuario: CrearUsuario

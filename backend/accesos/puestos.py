@@ -50,4 +50,4 @@ def elegir_puesto(usuario: User, ventanilla_id: int) -> Ventanilla:
 
 
 def dejar_puesto(usuario: User) -> None:
-    AutorizacionPuesto.objects.filter(usuario=usuario, en_uso=True).update(en_uso=False)
+    AutorizacionPuesto.objects.filter(usuario=usuario).update(en_uso=False)

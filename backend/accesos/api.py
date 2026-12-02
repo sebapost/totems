@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,6 +29,16 @@ def _usuario(request: Request) -> User:
     usuario = request.user
     assert isinstance(usuario, User), "la vista exige un usuario autenticado"
     return usuario
+
+
+class CredencialesIncorrectas(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "Usuario o clave incorrectos."
+
+
+class PuestoEnUsoPorOtro(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Otro operador está usando ese puesto."
 
 
 class EsOperador(BasePermission):
@@ -64,9 +75,7 @@ class LoginView(APIView):
         datos.is_valid(raise_exception=True)
         usuario = authenticate(request._request, **datos.validated_data)
         if not isinstance(usuario, User):
-            return Response(
-                {"detail": "Usuario o clave incorrectos."}, status=status.HTTP_400_BAD_REQUEST
-            )
+            raise CredencialesIncorrectas
         login(request._request, usuario)
         return Response(UsuarioSerializer(usuario).data)
 
@@ -103,7 +112,8 @@ class PuestoAutorizadoSerializer(PuestoSerializer):
         fields = [*PuestoSerializer.Meta.fields, "en_uso"]
 
     def get_en_uso(self, ventanilla: Ventanilla) -> bool:
-        return ventanilla.pk == self.context["en_uso"]
+        en_uso: int | None = self.context["en_uso"]
+        return ventanilla.pk == en_uso
 
 
 class PuestosAutorizadosView(APIView):
@@ -129,9 +139,7 @@ class PuestoEnUsoView(APIView):
     def get(self, request: Request) -> Response:
         ventanilla = puesto_en_uso(_usuario(request))
         if ventanilla is None:
-            return Response(
-                {"detail": "No tiene un puesto en uso."}, status=status.HTTP_404_NOT_FOUND
-            )
+            raise NotFound("No tiene un puesto en uso.")
         return Response(PuestoSerializer(ventanilla).data)
 
     def put(self, request: Request) -> Response:
@@ -139,14 +147,10 @@ class PuestoEnUsoView(APIView):
         datos.is_valid(raise_exception=True)
         try:
             ventanilla = elegir_puesto(_usuario(request), datos.validated_data["ventanilla"])
-        except PuestoNoAutorizado:
-            return Response(
-                {"detail": "No está autorizado para ese puesto."}, status=status.HTTP_403_FORBIDDEN
-            )
-        except PuestoOcupado:
-            return Response(
-                {"detail": "Otro operador está usando ese puesto."}, status=status.HTTP_409_CONFLICT
-            )
+        except PuestoNoAutorizado as error:
+            raise PermissionDenied("No está autorizado para ese puesto.") from error
+        except PuestoOcupado as error:
+            raise PuestoEnUsoPorOtro from error
         return Response(PuestoSerializer(ventanilla).data)
 
     def delete(self, request: Request) -> Response:

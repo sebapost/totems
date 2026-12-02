@@ -36,10 +36,12 @@ cd backend && uv sync && uv run python manage.py migrate
 cd backend && uv run python manage.py createsuperuser
 ```
 
-Servidor de desarrollo con recarga automática (HTTP, solo para programar):
+Servidor de desarrollo con recarga automática (HTTP, solo para programar). Se usa
+Uvicorn y no `runserver`, porque las pantallas necesitan WebSocket; Redis debe estar
+levantado con `podman-compose`:
 
 ```bash
-cd backend && uv run python manage.py runserver
+cd backend && uv run uvicorn config.asgi:application --reload --host 127.0.0.1 --port 8000
 ```
 
 Servidor como en el despliegue (Uvicorn detrás del proxy HTTPS):
@@ -100,6 +102,22 @@ cd frontend && pnpm build
 En el equipo real, el navegador se abre en modo quiosco con impresión silenciosa
 (Chrome o Edge con `--kiosk --kiosk-printing`) y la impresora térmica como
 predeterminada. El ticket se imprime a 80 mm.
+
+## Pantalla de sala y ventanilla (SPA)
+
+| SPA | Desarrollo | Despliegue | Acceso |
+|---|---|---|---|
+| Pantalla de sala | `cd frontend/pantalla && pnpm dev --port 5174` → <http://localhost:5174/pantalla/> | <https://localhost:8443/pantalla/> | Token del equipo (tipo pantalla) |
+| Ventanilla | `cd frontend/ventanilla && pnpm dev --port 5175` → <http://localhost:5175/ventanilla/> | <https://localhost:8443/ventanilla/> | Cuenta de operador |
+
+Cada pantalla muestra las colas de su **vista de sala** (admin → *Pantallas de sala*),
+con la cantidad de próximos turnos y de llamados recientes. Se actualiza por WebSocket
+(`/ws/pantalla/`) y, si pierde la conexión, avisa que la información puede estar
+desactualizada, se reconecta sola y vuelve a pedir el estado completo.
+
+Circuito de la demo: `operador1` (que tiene el permiso `abrir_jornada`) entra a la
+ventanilla, elige V1 y abre la jornada; emite un turno en el tótem, lo solicita, lo
+llama y registra la atención; la pantalla del laboratorio muestra el llamado.
 
 ## Configuración inicial
 

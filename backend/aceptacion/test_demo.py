@@ -24,6 +24,14 @@ def cargar() -> str:
     return salida.getvalue()
 
 
+def tokens(salida: str) -> dict[str, str]:
+    return dict(
+        linea.removeprefix("token ").split(": ", 1)
+        for linea in salida.splitlines()
+        if linea.startswith("token ")
+    )
+
+
 def conteos() -> dict[str, int]:
     modelos = (Cola, Servicio, Ventanilla, User, AutorizacionPuesto, Dispositivo)
     return {m.__name__: m.objects.count() for m in modelos}
@@ -53,14 +61,9 @@ def test_crea_cuentas_con_su_rol_y_puestos() -> None:
 
 
 def test_los_tokens_impresos_identifican_a_cada_equipo() -> None:
-    salida = cargar()
-    tokens = dict(
-        linea.removeprefix("token ").split(": ", 1)
-        for linea in salida.splitlines()
-        if linea.startswith("token ")
-    )
-    assert set(tokens) == {"Tótem hall", "Pantalla laboratorio"}
-    for nombre, token in tokens.items():
+    impresos = tokens(cargar())
+    assert set(impresos) == {"Tótem hall", "Pantalla laboratorio"}
+    for nombre, token in impresos.items():
         assert equipo(token).get("/api/dispositivos/yo/").json()["nombre"] == nombre
 
 
@@ -80,14 +83,25 @@ def test_se_niega_fuera_de_desarrollo() -> None:
 
 
 def test_el_totem_de_la_demo_tiene_un_flujo_publicado_y_valido() -> None:
-    salida = cargar()
-    token = dict(
-        linea.removeprefix("token ").split(": ", 1)
-        for linea in salida.splitlines()
-        if linea.startswith("token ")
-    )["Tótem hall"]
+    token = tokens(cargar())["Tótem hall"]
     flujo = equipo(token).get("/api/totem/flujo/").json()
     titulos = [p["titulo"] for p in flujo["definicion"]["pantallas"]]
     assert titulos == ["¿Qué necesita?", "Laboratorio", "Identificación"]
     cargar()
     assert equipo(token).get("/api/totem/flujo/").json()["numero"] == flujo["numero"]
+
+
+def test_la_pantalla_de_la_demo_muestra_el_laboratorio() -> None:
+    token = tokens(cargar())["Pantalla laboratorio"]
+    cargar()
+    estado = equipo(token).get("/api/pantalla/estado/")
+    assert estado.status_code == 200
+    assert estado.json()["proximos"] == [{"cola": "Laboratorio", "codigos": []}]
+
+
+def test_operador1_puede_abrir_la_jornada_desde_su_ventanilla() -> None:
+    from atencion.jornada import puede_abrir
+
+    cargar()
+    assert puede_abrir(User.objects.get(username="operador1"))
+    assert not puede_abrir(User.objects.get(username="operador2"))

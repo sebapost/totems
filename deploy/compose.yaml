@@ -35,6 +35,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
       - ../backend/staticfiles:/srv/static:ro,Z
       - ../frontend/totem/dist:/srv/totem:ro,Z
+      - ../frontend/pantalla/dist:/srv/pantalla:ro,Z
+      - ../frontend/ventanilla/dist:/srv/ventanilla:ro,Z
       - caddy-data:/data
 
 volumes:

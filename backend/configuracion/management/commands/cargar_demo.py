@@ -13,7 +13,7 @@ from datetime import time
 from typing import Any
 
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
@@ -23,6 +23,7 @@ from configuracion.models import Cola, Servicio, Ventanilla
 from dispositivos.models import Dispositivo, TipoDispositivo
 from flujos.models import Flujo
 from flujos.publicacion import publicar
+from sala.models import VistaSala
 
 CLAVE_DEMO = "demo-turnos-2026"
 
@@ -42,6 +43,7 @@ CUENTAS = {
     "supervisor1": (Rol.SUPERVISOR, ()),
     "admin-demo": (Rol.ADMINISTRADOR, ()),
 }
+OPERADOR_QUE_ABRE = "operador1"
 EQUIPOS = {"Tótem hall": TipoDispositivo.TOTEM, "Pantalla laboratorio": TipoDispositivo.PANTALLA}
 
 # Recorrido del Tótem hall: categoría con RUT y botón directo (CP-05).
@@ -95,6 +97,7 @@ class Command(BaseCommand):
             _cuentas()
             tokens = _equipos()
             _flujo()
+            _vista_de_sala()
         self.stdout.write(f"Demo cargada. Clave de las cuentas: ver CLAVE_DEMO en {__file__}")
         for nombre, token in tokens.items():
             self.stdout.write(f"token {nombre}: {token}")
@@ -130,6 +133,10 @@ def _cuentas() -> None:
         asignar_rol(usuario, rol)
         for ventanilla in Ventanilla.objects.filter(nombre__in=puestos):
             AutorizacionPuesto.objects.get_or_create(usuario=usuario, ventanilla=ventanilla)
+    # Operador con el permiso de abrir la jornada desde su ventanilla (sección 3).
+    User.objects.get(username=OPERADOR_QUE_ABRE).user_permissions.add(
+        Permission.objects.get(codename="abrir_jornada")
+    )
 
 
 def _equipos() -> dict[str, str]:
@@ -146,3 +153,10 @@ def _flujo() -> None:
     flujo, _ = Flujo.objects.update_or_create(nombre="Hall", defaults={"borrador": FLUJO_HALL})
     publicar(flujo.pk, User.objects.get(username="admin-demo"))
     Dispositivo.objects.filter(nombre="Tótem hall").update(flujo=flujo)
+
+
+def _vista_de_sala() -> None:
+    """La pantalla del laboratorio muestra la cola Laboratorio."""
+    pantalla = Dispositivo.objects.get(nombre="Pantalla laboratorio")
+    vista, _ = VistaSala.objects.get_or_create(dispositivo=pantalla)
+    vista.colas.set(Cola.objects.filter(nombre="Laboratorio"))

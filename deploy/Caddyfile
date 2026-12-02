@@ -6,6 +6,17 @@
 	https_port 8443
 }
 
+# SPA compilada en /srv/<nombre> (pnpm --dir frontend build); las rutas
+# internas de la SPA vuelven a su index.html.
+(spa) {
+	redir /{args[0]} /{args[0]}/
+	handle_path /{args[0]}/* {
+		root * /srv/{args[0]}
+		try_files {path} /index.html
+		file_server
+	}
+}
+
 https://localhost:8443 {
 	tls internal
 
@@ -14,14 +25,10 @@ https://localhost:8443 {
 		file_server
 	}
 
-	# SPA del tótem compilada (pnpm --dir frontend/totem build).
-	redir /totem /totem/
-	handle_path /totem/* {
-		root * /srv/totem
-		try_files {path} /index.html
-		file_server
-	}
+	import spa totem
+	import spa pantalla
+	import spa ventanilla
 
-	# Django (API, admin) y, desde S3, los WebSockets de Channels.
+	# Django bajo Uvicorn: API, admin y el WebSocket de las pantallas (/ws/).
 	reverse_proxy 127.0.0.1:8000
 }

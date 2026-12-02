@@ -1,0 +1,105 @@
+# Sistema hospitalario de gestión de turnos
+
+Monolito modular en Django que emite, ordena, asigna y llama turnos para tótems,
+pantallas de sala y ventanillas. La especificación completa está en
+[EETT-sistema-turnos-hospital.md](EETT-sistema-turnos-hospital.md) y los términos del
+dominio en [docs/glosario.md](docs/glosario.md).
+
+```text
+backend/       Django 5.2 LTS + DRF: configuracion, accesos, dispositivos (y los módulos que vienen)
+frontend/      SPA de tótem, pantalla y ventanilla (React + Vite, desde S2)
+tests/e2e/     Recorridos entre aplicaciones con Playwright (desde S2)
+deploy/        compose.yaml (PostgreSQL, Redis, Caddy) y Caddyfile
+docs/          Glosario y documentación de operación
+```
+
+## Requisitos del equipo de desarrollo
+
+| Herramienta | Versión |
+|---|---|
+| uv | 0.13 o superior (instala Python 3.13) |
+| Node.js | 24 LTS (`frontend/.nvmrc`), con pnpm vía `corepack enable` |
+| podman + podman-compose | 5.x / 1.5 |
+| Cliente de PostgreSQL (`psql`, `pg_dump`) | 18 |
+
+## Puesta en marcha local
+
+```bash
+podman-compose -f deploy/compose.yaml up -d
+```
+
+```bash
+cd backend && uv sync && uv run python manage.py migrate
+```
+
+```bash
+cd backend && uv run python manage.py createsuperuser
+```
+
+Servidor de desarrollo con recarga automática (HTTP, solo para programar):
+
+```bash
+cd backend && uv run python manage.py runserver
+```
+
+Servidor como en el despliegue (Uvicorn detrás del proxy HTTPS):
+
+```bash
+cd backend && uv run python manage.py collectstatic --noinput && uv run uvicorn config.asgi:application --host 127.0.0.1 --port 8000
+```
+
+Luego abrir <https://localhost:8443/admin/>. El certificado lo emite la autoridad
+interna de Caddy; el navegador lo marcará como no confiable hasta instalar su raíz
+(`podman exec turnos_caddy_1 cat /data/caddy/pki/authorities/local/root.crt`).
+
+| Ruta | Uso |
+|---|---|
+| `/admin/` | Administración de servicios, colas, ventanillas, autorizaciones y equipos |
+| `/api/docs/` | Contrato OpenAPI navegable |
+| `/api/esquema/` | Contrato OpenAPI en YAML |
+
+## Configuración inicial
+
+1. En el admin, crear colas, servicios (prefijo de 1 a 3 mayúsculas y horario) y
+   ventanillas con los servicios que atienden.
+2. Crear las cuentas individuales, asignarles su grupo (`operador`, `supervisor` o
+   `administrador`) y crear las autorizaciones de puesto de cada operador.
+3. Registrar cada tótem y pantalla. El token se muestra una sola vez y se configura
+   en el equipo:
+
+   ```bash
+   cd backend && uv run python manage.py registrar_dispositivo "Tótem hall" totem
+   ```
+
+4. Para revocar un equipo, usar la acción *Revocar* del listado de dispositivos.
+   Para revocar una cuenta, desmarcar *Activo* en el usuario.
+
+## Reinicio del servidor
+
+Los turnos y la configuración viven en PostgreSQL (volumen `turnos_postgres-data`),
+así que un reinicio no pierde estado confirmado.
+
+```bash
+podman-compose -f deploy/compose.yaml restart
+```
+
+Después, volver a iniciar Uvicorn. En el servidor del hospital, Uvicorn corre como
+servicio de systemd (se documenta en S6 junto con el respaldo de TD-03).
+
+## Pruebas y calidad
+
+Las pruebas usan PostgreSQL (el contenedor debe estar arriba) y crean su propia base.
+
+```bash
+cd backend && uv run pytest
+```
+
+```bash
+cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy .
+```
+
+Pruebas de mutación (lentas; un solo proceso porque comparten la base de pruebas):
+
+```bash
+cd backend && uv run mutmut run --max-children 1 && uv run mutmut results
+```

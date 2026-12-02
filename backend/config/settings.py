@@ -26,7 +26,12 @@ def _env_bool(nombre: str, por_omision: bool) -> bool:
 DEBUG = _env_bool("TURNOS_DEBUG", True)
 SECRET_KEY = _env("TURNOS_SECRET_KEY", "solo-para-desarrollo-no-usar-en-produccion")
 ALLOWED_HOSTS = _env("TURNOS_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-CSRF_TRUSTED_ORIGINS = [o for o in _env("TURNOS_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+CSRF_TRUSTED_ORIGINS = _env("TURNOS_CSRF_TRUSTED_ORIGINS", "https://localhost:8443").split(",")
+
+# Detrás del proxy inverso HTTPS (deploy/Caddyfile), que informa el esquema original.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 INSTALLED_APPS = [
     "django.contrib.admin",

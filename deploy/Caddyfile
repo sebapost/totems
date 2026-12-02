@@ -1,0 +1,19 @@
+# Proxy inverso HTTPS para el ambiente local de prueba (TD-04).
+# Usa la autoridad certificadora interna de Caddy; en el hospital TI
+# reemplaza `tls internal` por el certificado institucional.
+{
+	http_port 8080
+	https_port 8443
+}
+
+https://localhost:8443 {
+	tls internal
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	# Django (API, admin) y, desde S3, los WebSockets de Channels.
+	reverse_proxy 127.0.0.1:8000
+}

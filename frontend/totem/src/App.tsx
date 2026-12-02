@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { fechaHora } from "@turnos/shared/hora";
 import type { Ticket } from "@turnos/shared/tipos";
 import type { ClienteTotem } from "./api";
 import { type Estado, type Navegando, inicial, pantallaActual, reducir } from "./sesion";
@@ -16,11 +17,6 @@ const SEGUNDOS_REINTENTO = 2;
 const INACTIVIDAD_POR_OMISION = 60;
 
 /** "2026-12-02T10:00:00-03:00" → "02-12-2026 10:00", en la hora local que informa el servidor. */
-export function horaDelTicket(iso: string): string {
-  const [fecha = "", hora = ""] = iso.split("T");
-  const [anio, mes, dia] = fecha.split("-");
-  return `${dia}-${mes}-${anio} ${hora.slice(0, 5)}`;
-}
 
 function useTemporizador(activo: boolean, segundos: number, accion: () => void, clave: unknown) {
   useEffect(() => {
@@ -180,7 +176,7 @@ function Confirmacion({ ticket, impresion, despachar }: { ticket: Ticket; impres
         <p>{ticket.servicio}</p>
         <p className="codigo">{ticket.codigo}</p>
         {ticket.ventanilla && <p>{ticket.ventanilla}</p>}
-        <p>{horaDelTicket(ticket.emitido_en)}</p>
+        <p>{fechaHora(ticket.emitido_en)}</p>
       </div>
     </section>
   );

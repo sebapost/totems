@@ -1,4 +1,5 @@
 /** Cliente HTTP del tótem: traduce cada respuesta del servidor a un resultado tipado. */
+import { cuerpo, texto } from "@turnos/shared/equipo";
 import type { PedidoEmision, Ticket, VersionFlujo } from "@turnos/shared/tipos";
 
 export type ResultadoFlujo = { ok: true; flujo: VersionFlujo } | { ok: false; mensaje: string };
@@ -15,18 +16,6 @@ export interface ClienteTotem {
 }
 
 const SIN_CONEXION = "Sin conexión con el servidor.";
-
-async function cuerpo(respuesta: Response): Promise<Record<string, unknown>> {
-  try {
-    return (await respuesta.json()) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-function texto(valor: unknown, porOmision: string): string {
-  return typeof valor === "string" ? valor : porOmision;
-}
 
 export function clienteTotem(token: string, fetchFn: typeof fetch = fetch): ClienteTotem {
   const autorizacion = { Authorization: `Dispositivo ${token}` };

@@ -77,3 +77,17 @@ def test_se_niega_fuera_de_desarrollo() -> None:
     with override_settings(DEBUG=False), pytest.raises(CommandError, match="DEBUG"):
         call_command("cargar_demo", stdout=StringIO())
     assert Servicio.objects.count() == 0
+
+
+def test_el_totem_de_la_demo_tiene_un_flujo_publicado_y_valido() -> None:
+    salida = cargar()
+    token = dict(
+        linea.removeprefix("token ").split(": ", 1)
+        for linea in salida.splitlines()
+        if linea.startswith("token ")
+    )["Tótem hall"]
+    flujo = equipo(token).get("/api/totem/flujo/").json()
+    titulos = [p["titulo"] for p in flujo["definicion"]["pantallas"]]
+    assert titulos == ["¿Qué necesita?", "Laboratorio", "Identificación"]
+    cargar()
+    assert equipo(token).get("/api/totem/flujo/").json()["numero"] == flujo["numero"]

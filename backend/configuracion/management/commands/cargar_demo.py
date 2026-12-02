@@ -1,7 +1,8 @@
 """Carga datos sintéticos para recorrer el sistema en desarrollo.
 
 Reproduce el escenario de la sección 16 de la EETT: V1 y V2 atienden A, V3
-atiende solo B. Agrega R, que comparte la cola Laboratorio con A.
+atiende solo B. Agrega R, que comparte la cola Laboratorio con A, y un recorrido
+publicado para el Tótem hall. Los servicios atienden todo el día.
 Se puede ejecutar varias veces: deja siempre el mismo estado y no regenera
 los tokens de los equipos ya registrados. Solo funciona con DEBUG activo.
 
@@ -20,6 +21,8 @@ from accesos.models import AutorizacionPuesto, Rol
 from accesos.roles import asignar_rol
 from configuracion.models import Cola, Servicio, Ventanilla
 from dispositivos.models import Dispositivo, TipoDispositivo
+from flujos.models import Flujo
+from flujos.publicacion import publicar
 
 CLAVE_DEMO = "demo-turnos-2026"
 
@@ -41,6 +44,45 @@ CUENTAS = {
 }
 EQUIPOS = {"Tótem hall": TipoDispositivo.TOTEM, "Pantalla laboratorio": TipoDispositivo.PANTALLA}
 
+# Recorrido del Tótem hall: categoría con RUT y botón directo (CP-05).
+FLUJO_HALL: dict[str, Any] = {
+    "inicio": "inicio",
+    "inactividad_segundos": 60,
+    "pantallas": [
+        {
+            "id": "inicio",
+            "titulo": "¿Qué necesita?",
+            "botones": [
+                {"id": "lab", "texto": "Laboratorio", "ir_a": "lab"},
+                {"id": "farmacia", "texto": "Farmacia", "emitir": {"servicio": "B"}},
+            ],
+        },
+        {
+            "id": "lab",
+            "titulo": "Laboratorio",
+            "botones": [
+                {"id": "muestras", "texto": "Toma de muestras", "ir_a": "rut"},
+                {"id": "resultados", "texto": "Entrega de resultados", "emitir": {"servicio": "R"}},
+            ],
+        },
+        {
+            "id": "rut",
+            "titulo": "Identificación",
+            "campos": [
+                {"id": "rut", "tipo": "rut", "etiqueta": "Ingrese su RUT", "obligatorio": True}
+            ],
+            "botones": [
+                {"id": "general", "texto": "Toma de muestras", "emitir": {"servicio": "A"}},
+                {
+                    "id": "v1",
+                    "texto": "Toma de muestras en Ventanilla 1",
+                    "emitir": {"servicio": "A", "ventanilla": "V1"},
+                },
+            ],
+        },
+    ],
+}
+
 
 class Command(BaseCommand):
     help = "Carga datos de demostración (solo en desarrollo)."
@@ -52,6 +94,7 @@ class Command(BaseCommand):
             _catalogo()
             _cuentas()
             tokens = _equipos()
+            _flujo()
         self.stdout.write(f"Demo cargada. Clave de las cuentas: ver CLAVE_DEMO en {__file__}")
         for nombre, token in tokens.items():
             self.stdout.write(f"token {nombre}: {token}")
@@ -67,8 +110,8 @@ def _catalogo() -> None:
                     "nombre_publico": nombre,
                     "cola": cola,
                     "habilitado": True,
-                    "hora_apertura": time(7, 0),
-                    "hora_cierre": time(20, 0),
+                    "hora_apertura": time(0, 0),
+                    "hora_cierre": time(23, 59, 59),
                 },
             )
     for nombre, (rotulo, prefijos) in VENTANILLAS.items():
@@ -96,3 +139,10 @@ def _equipos() -> dict[str, str]:
         if not Dispositivo.objects.filter(nombre=nombre).exists():
             _, tokens[nombre] = Dispositivo.registrar(nombre, tipo)
     return tokens
+
+
+def _flujo() -> None:
+    """Publica el recorrido del hall (sin versión nueva si no cambió) y lo asigna al tótem."""
+    flujo, _ = Flujo.objects.update_or_create(nombre="Hall", defaults={"borrador": FLUJO_HALL})
+    publicar(flujo.pk, User.objects.get(username="admin-demo"))
+    Dispositivo.objects.filter(nombre="Tótem hall").update(flujo=flujo)

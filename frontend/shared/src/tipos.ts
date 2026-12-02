@@ -47,3 +47,22 @@ export interface PedidoEmision {
   ruta: string[];
   datos: Record<string, string>;
 }
+
+/** Contrato de la pantalla de sala: solo datos públicos. */
+export interface LlamadoSala {
+  codigo: string;
+  destino: string;
+  llamado_en: string;
+}
+
+export interface ProximosCola {
+  cola: string;
+  codigos: string[];
+}
+
+export interface EstadoSala {
+  llamados: LlamadoSala[];
+  proximos: ProximosCola[];
+  historial: LlamadoSala[];
+  generado_en: string;
+}

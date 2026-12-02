@@ -1,0 +1,46 @@
+/* Pantalla de sala: legible a distancia y con alto contraste (sección 5.2). */
+:root {
+  --fondo: #08182a;
+  --panel: #10294a;
+  --texto: #ffffff;
+  --tenue: #b8c7d9;
+  --destacado: #ffd23f;
+  --aviso: #8a1c1c;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(16px, 1.6vw, 34px);
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--fondo); cursor: none; }
+
+.sala { min-height: 100vh; padding: 2vh 2vw; display: flex; flex-direction: column; gap: 2vh; }
+.estado-conexion { margin: 0; padding: 0.6em 1em; border-radius: 0.4em; background: var(--aviso); font-weight: 700; }
+.sala[data-conexion="desactualizada"] .paneles { opacity: 0.6; }
+
+.paneles { flex: 1; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2vw; }
+.panel { background: var(--panel); border-radius: 0.6em; padding: 1em; overflow: hidden; }
+h2 { margin: 0 0 0.6em; font-size: 1.4rem; color: var(--tenue); text-transform: uppercase; letter-spacing: 0.08em; }
+h3 { margin: 0.6em 0 0.3em; font-size: 1rem; color: var(--tenue); }
+
+.llamados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6em; }
+.llamado { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: 0.4em 0.6em; border-radius: 0.4em; }
+.llamado .codigo { font-size: 3.2rem; font-weight: 800; letter-spacing: 0.04em; }
+.llamado .destino { font-size: 2rem; font-weight: 700; }
+.llamado.reciente { background: var(--destacado); color: #111; animation: destello 1s ease-in-out 3; }
+.llamado.reciente .codigo { font-size: 4.4rem; }
+
+@keyframes destello { 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .llamado.reciente { animation: none; } }
+
+.codigos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4em 1em; font-size: 1.8rem; font-weight: 700; }
+.historial { width: 100%; border-collapse: collapse; font-size: 1.3rem; }
+.historial td { padding: 0.3em 0.2em; border-bottom: 1px solid #ffffff22; }
+.codigo-chico { font-weight: 800; }
+.hora { text-align: right; color: var(--tenue); }
+.vacio { color: var(--tenue); }
+
+.configuracion { max-width: 700px; margin: 10vh auto; display: flex; flex-direction: column; gap: 1em; cursor: auto; }
+.campo { display: flex; flex-direction: column; gap: 0.4em; }
+.campo input, .configuracion button { font: inherit; padding: 0.6em; border-radius: 0.4em; }

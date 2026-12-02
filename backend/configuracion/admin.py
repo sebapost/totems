@@ -18,7 +18,14 @@ class ColaAdmin(admin.ModelAdmin):
 
 @admin.register(Servicio)
 class ServicioAdmin(admin.ModelAdmin):
-    list_display = ["prefijo", "nombre_publico", "cola", "hora_apertura", "hora_cierre", "habilitado"]
+    list_display = [
+        "prefijo",
+        "nombre_publico",
+        "cola",
+        "hora_apertura",
+        "hora_cierre",
+        "habilitado",
+    ]
     list_filter = ["habilitado", "cola"]
     list_editable = ["habilitado"]
     search_fields = ["prefijo", "nombre_publico"]

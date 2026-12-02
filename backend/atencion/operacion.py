@@ -19,6 +19,7 @@ from atencion.models import Jornada
 from atencion.transiciones import EVENTO_DE, LLAMADAS, Accion, Aplicar, NoPermitida, resolver
 from auditoria.models import Evento, TipoEvento
 from configuracion.models import Servicio, Ventanilla
+from sala.avisos import avisar_cambio
 from turnos import reloj
 from turnos.models import EN_CURSO, EstadoTurno, Turno
 
@@ -114,6 +115,7 @@ def solicitar_siguiente(usuario: User) -> Turno | None:
             return None
         turno.estado, turno.ventanilla = EstadoTurno.ASIGNADO, ventanilla
         turno.save(update_fields=["estado", "ventanilla"])
+        avisar_cambio([turno.cola_id])
         Evento.registrar(
             TipoEvento.ASIGNACION,
             momento=reloj.ahora(),
@@ -149,6 +151,7 @@ def _aplicar(usuario: User, turno: Turno, accion: Accion, hacia: EstadoTurno) ->
     if accion in LLAMADAS:
         turno.llamado_en = ahora
     turno.save(update_fields=["estado", "llamado_en"])
+    avisar_cambio([turno.cola_id])
     Evento.registrar(
         EVENTO_DE[accion],
         momento=ahora,

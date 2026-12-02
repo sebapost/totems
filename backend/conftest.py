@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.contrib.auth.models import User
 from django.db import connection
+from pytest_django.fixtures import Settings
 from rest_framework.test import APIClient
 
 from accesos.models import AutorizacionPuesto, Rol
@@ -22,6 +23,12 @@ from turnos import reloj
 from turnos.models import Turno
 
 CLAVE = "clave-de-prueba-123"
+
+
+@pytest.fixture(autouse=True)
+def capa_en_memoria(settings: Settings) -> None:
+    """Las pruebas no dependen de Redis: los avisos viajan por una capa en memoria."""
+    settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 
 @dataclass(frozen=True)

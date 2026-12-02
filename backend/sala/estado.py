@@ -1,0 +1,65 @@
+"""Lo que muestra una pantalla de sala (TD-30, sección 5.2).
+
+Solo datos públicos: código, rótulo del destino y hora del llamado. Se calcula
+siempre desde la base, así una pantalla que reconecta recupera la vista vigente.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from atencion.operacion import ORDEN_DE_COLA
+from configuracion.models import Cola
+from sala.models import VistaSala
+from turnos import reloj
+from turnos.models import EstadoTurno, Turno
+
+
+@dataclass(frozen=True)
+class Llamado:
+    codigo: str
+    destino: str
+    llamado_en: datetime
+
+
+@dataclass(frozen=True)
+class Proximos:
+    cola: str
+    codigos: list[str]
+
+
+@dataclass(frozen=True)
+class EstadoSala:
+    llamados: list[Llamado]
+    proximos: list[Proximos]
+    historial: list[Llamado]
+    generado_en: datetime
+
+
+def _llamados(turnos: "list[Turno]") -> list[Llamado]:
+    return [
+        Llamado(t.codigo, t.ventanilla.rotulo_publico if t.ventanilla else "", t.llamado_en)
+        for t in turnos
+        if t.llamado_en is not None
+    ]
+
+
+def _proximos(cola: Cola, cantidad: int) -> Proximos:
+    pendientes = Turno.objects.filter(cola=cola, estado=EstadoTurno.PENDIENTE).order_by(
+        *ORDEN_DE_COLA
+    )
+    return Proximos(cola.nombre, list(pendientes.values_list("codigo", flat=True)[:cantidad]))
+
+
+def estado_de(vista: VistaSala) -> EstadoSala:
+    colas = list(vista.colas.all())
+    llamados = (
+        Turno.objects.select_related("ventanilla")
+        .filter(cola__in=colas, llamado_en__isnull=False)
+        .order_by("-llamado_en", "-pk")
+    )
+    return EstadoSala(
+        llamados=_llamados(list(llamados.filter(estado=EstadoTurno.LLAMADO))),
+        proximos=[_proximos(cola, vista.proximos) for cola in colas],
+        historial=_llamados(list(llamados[: vista.historial])),
+        generado_en=reloj.ahora(),
+    )

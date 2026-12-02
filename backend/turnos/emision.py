@@ -18,6 +18,7 @@ from dispositivos.models import Dispositivo
 from flujos.definicion import Emitir, leer_definicion
 from flujos.models import VersionFlujo
 from pacientes.models import FichaPaciente
+from sala.avisos import avisar_cambio
 from turnos import reloj
 from turnos.models import Turno
 from turnos.solicitud import interpretar
@@ -95,6 +96,7 @@ def _registrar(
         clave_emision=clave,
         version_flujo=version,
     )
+    avisar_cambio([turno.cola_id])
     Evento.registrar(
         TipoEvento.EMISION,
         momento=ahora,

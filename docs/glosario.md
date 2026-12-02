@@ -27,3 +27,6 @@ si el código usa un nombre, es este.
 | **Turno en curso** | El turno asignado, llamado o en atención de un puesto. Cada puesto tiene a lo más uno; la base lo impone. | `turnos.models.EN_CURSO` |
 | **Llamado / repetir llamado** | Publicar en la sala el código y el destino. Repetirlo conserva el código y registra otro evento; la hora del último llamado queda en el turno. | `Turno.llamado_en` |
 | **Inasistencia (ausente)** | El paciente llamado no se presentó. | `EstadoTurno.AUSENTE` |
+| **Vista de sala** | Configuración de una pantalla: colas visibles, cuántos próximos turnos mostrar por cola y cuántos llamados recientes. | `sala.VistaSala` |
+| **Llamados vigentes / próximos / historial** | Vigentes: turnos en estado llamado, el más reciente primero. Próximos: pendientes de cada cola en orden de cola. Historial: últimos llamados (incluye los vigentes) en orden inverso. Solo código, rótulo del destino y hora. | `sala.estado` |
+| **Aviso a la sala** | Mensaje sin datos que se envía por WebSocket después de confirmar un cambio en una cola; la pantalla vuelve a consultar su estado por REST. | `sala.avisos` |

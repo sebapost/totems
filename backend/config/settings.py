@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "flujos",
     "turnos",
     "atencion",
+    "sala",
     "auditoria",
 ]
 
@@ -81,6 +82,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
+
+# Avisos en vivo a las pantallas. El estado vive en PostgreSQL; Redis solo reparte avisos.
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [_env("TURNOS_REDIS_URL", "redis://127.0.0.1:6379/0")]},
+    }
+}
 
 DATABASES = {
     "default": {

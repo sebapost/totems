@@ -14,6 +14,14 @@ https://localhost:8443 {
 		file_server
 	}
 
+	# SPA del tótem compilada (pnpm --dir frontend/totem build).
+	redir /totem /totem/
+	handle_path /totem/* {
+		root * /srv/totem
+		try_files {path} /index.html
+		file_server
+	}
+
 	# Django (API, admin) y, desde S3, los WebSockets de Channels.
 	reverse_proxy 127.0.0.1:8000
 }

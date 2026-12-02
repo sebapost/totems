@@ -2,5 +2,10 @@
   "name": "turnos-frontend",
   "private": true,
   "packageManager": "pnpm@12.25.1",
-  "engines": { "node": ">=24 <25" }
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r --if-present build"
+  }
 }

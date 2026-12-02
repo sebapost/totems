@@ -58,6 +58,22 @@ interna de Caddy; el navegador lo marcará como no confiable hasta instalar su r
 | `/api/docs/` | Contrato OpenAPI navegable |
 | `/api/esquema/` | Contrato OpenAPI en YAML |
 
+## Datos de demostración
+
+Para recorrer el sistema en desarrollo, cargar el escenario de la sección 16 de la
+EETT (V1 y V2 atienden A y R de la cola Laboratorio; V3 atiende B de Farmacia),
+cuentas `operador1`, `operador2`, `operador3`, `supervisor1` y `admin-demo`
+(superusuario), y un tótem y una pantalla:
+
+```bash
+cd backend && uv run python manage.py cargar_demo
+```
+
+La clave de las cuentas está en `CLAVE_DEMO`, en
+`backend/configuracion/management/commands/cargar_demo.py`. Los tokens de los
+equipos se imprimen solo la primera vez. El comando se puede repetir sin
+duplicar datos y se niega a correr sin `DEBUG`.
+
 ## Configuración inicial
 
 1. En el admin, crear colas, servicios (prefijo de 1 a 3 mayúsculas y horario) y

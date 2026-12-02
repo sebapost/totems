@@ -21,9 +21,7 @@ def _env_bool(nombre: str, por_omision: bool) -> bool:
 DEBUG = _env_bool("TURNOS_DEBUG", True)
 SECRET_KEY = _env("TURNOS_SECRET_KEY", "solo-para-desarrollo-no-usar-en-produccion")
 ALLOWED_HOSTS = _env("TURNOS_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-CSRF_TRUSTED_ORIGINS = [
-    o for o in _env("TURNOS_CSRF_TRUSTED_ORIGINS", "").split(",") if o
-]
+CSRF_TRUSTED_ORIGINS = [o for o in _env("TURNOS_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -100,7 +98,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
-        "dispositivos.autenticacion.AutenticacionDispositivo",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

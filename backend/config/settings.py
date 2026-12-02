@@ -27,6 +27,9 @@ DEBUG = _env_bool("TURNOS_DEBUG", True)
 SECRET_KEY = _env("TURNOS_SECRET_KEY", "solo-para-desarrollo-no-usar-en-produccion")
 ALLOWED_HOSTS = _env("TURNOS_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 CSRF_TRUSTED_ORIGINS = _env("TURNOS_CSRF_TRUSTED_ORIGINS", "https://localhost:8443").split(",")
+if DEBUG:
+    # Servidores de Vite de las SPA (README); redirigen /api con el Origin del navegador.
+    CSRF_TRUSTED_ORIGINS += [f"http://localhost:{puerto}" for puerto in (5173, 5174, 5175)]
 
 # Detrás del proxy inverso HTTPS (deploy/Caddyfile), que informa el esquema original.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -120,9 +123,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
+    # El encabezado de equipo va primero: si un navegador con sesión de usuario abre
+    # también una pantalla, cada solicitud del equipo se identifica como el equipo.
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
         "dispositivos.autenticacion.AutenticacionDispositivo",
+        "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

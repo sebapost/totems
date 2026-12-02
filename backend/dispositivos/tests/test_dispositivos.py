@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from accesos.models import Rol
 from conftest import CrearUsuario, Escenario, equipo, sesion
-from dispositivos.models import Dispositivo
+from dispositivos.models import Dispositivo, TipoDispositivo
 
 pytestmark = pytest.mark.django_db
 
@@ -94,3 +94,16 @@ class TestRevocacion:
         id_totem, token = registrar("Tótem hall", "totem")
         dispositivo = Dispositivo.objects.get(pk=id_totem)
         assert token not in {str(valor) for valor in vars(dispositivo).values()}
+
+
+@pytest.mark.django_db
+def test_el_encabezado_del_equipo_prevalece_sobre_una_sesion_abierta(
+    crear_usuario: CrearUsuario,
+) -> None:
+    """Un navegador con sesión de operador que además abre la pantalla de sala."""
+    dispositivo, token = Dispositivo.registrar("Pantalla", TipoDispositivo.PANTALLA)
+    cliente = sesion(crear_usuario("op1"))
+    cliente.credentials(HTTP_AUTHORIZATION=f"Dispositivo {token}")
+    respuesta = cliente.get("/api/dispositivos/yo/")
+    assert respuesta.status_code == 200
+    assert respuesta.json()["id"] == dispositivo.pk

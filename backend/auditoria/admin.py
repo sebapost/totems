@@ -10,7 +10,7 @@ from auditoria.models import Evento
 class EventoAdmin(admin.ModelAdmin[Evento]):
     """Solo lectura: la bitácora no se edita."""
 
-    list_display = ["momento", "tipo", "usuario", "dispositivo"]
+    list_display = ["momento", "tipo", "usuario", "dispositivo", "turno"]
     list_filter = ["tipo"]
     date_hierarchy = "momento"
 

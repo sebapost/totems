@@ -18,7 +18,7 @@ class TipoEvento(models.TextChoices):
 
 class Evento(models.Model):
     tipo = models.CharField(max_length=30, choices=TipoEvento.choices)
-    momento = models.DateTimeField(default=timezone.now, editable=False)
+    momento = models.DateTimeField(default=timezone.now)
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -28,6 +28,9 @@ class Evento(models.Model):
         blank=True,
         on_delete=models.PROTECT,
         related_name="+",
+    )
+    turno = models.ForeignKey(
+        "turnos.Turno", null=True, blank=True, on_delete=models.PROTECT, related_name="eventos"
     )
     detalle = models.JSONField(default=dict, blank=True)
 

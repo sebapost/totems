@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "pacientes",
     "flujos",
     "turnos",
+    "atencion",
     "auditoria",
 ]
 

@@ -14,6 +14,7 @@ from django.utils import timezone
 class TipoEvento(models.TextChoices):
     EMISION = "emision", "Emisión de turno"
     PUBLICACION_FLUJO = "publicacion_flujo", "Publicación de flujo"
+    APERTURA_JORNADA = "apertura_jornada", "Apertura de jornada"
 
 
 class Evento(models.Model):

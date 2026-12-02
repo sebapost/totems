@@ -4,21 +4,16 @@ Casos CP-04 (servicio deshabilitado), CP-06 (reintento) y CP-08 (ficha y bitáco
 """
 
 import copy
-import threading
 import uuid
-from collections.abc import Callable, Iterator
-from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import User
-from django.db import connection
 from rest_framework.test import APIClient
 
 from auditoria.models import Evento, TipoEvento
-from conftest import Escenario, equipo
+from conftest import Escenario, FijarHora, equipo, simultaneamente
 from dispositivos.models import Dispositivo, TipoDispositivo
 from flujos.models import Flujo
 from flujos.publicacion import publicar
@@ -32,23 +27,11 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.django_db
 
-SANTIAGO = ZoneInfo("America/Santiago")
+
 RUTA_FARMACIA = ["farmacia"]
 RUTA_MUESTRAS = ["lab", "muestras", "general"]
 RUTA_V1 = ["lab", "muestras", "v1"]
 RUT = {"rut": "12.345.678-5"}
-
-
-@pytest.fixture
-def hora(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[int, int, int], None]]:
-    """Reloj controlado. Por omisión, 2 de diciembre a las 10:00 en Santiago."""
-    actual = [datetime(2026, 12, 2, 10, 0, tzinfo=SANTIAGO)]
-    monkeypatch.setattr(reloj, "ahora", lambda: actual[0])
-
-    def fijar(dia: int, horas: int, minutos: int) -> None:
-        actual[0] = datetime(2026, 12, dia, horas, minutos, tzinfo=SANTIAGO)
-
-    yield fijar
 
 
 class Totem:
@@ -91,7 +74,7 @@ def flujo(escenario: Escenario, admin_user: User) -> Flujo:
 
 
 @pytest.fixture
-def totem(flujo: Flujo, hora: Callable[[int, int, int], None]) -> Totem:
+def totem(flujo: Flujo, hora: FijarHora) -> Totem:
     return Totem("Tótem hall", flujo)
 
 
@@ -119,9 +102,7 @@ class TestCodigo:
         ]
         assert codigos == ["A001", "B001", "A002"]
 
-    def test_la_numeracion_reinicia_cada_dia(
-        self, totem: Totem, hora: Callable[[int, int, int], None]
-    ) -> None:
+    def test_la_numeracion_reinicia_cada_dia(self, totem: Totem, hora: FijarHora) -> None:
         totem.emitir(RUTA_FARMACIA)
         hora(3, 9, 0)
         assert totem.emitir(RUTA_FARMACIA).json()["codigo"] == "B001"
@@ -282,9 +263,7 @@ class TestDisponibilidad:
             ("A001", EstadoTurno.PENDIENTE)
         ]
 
-    def test_fuera_del_horario_no_emite(
-        self, totem: Totem, hora: Callable[[int, int, int], None]
-    ) -> None:
+    def test_fuera_del_horario_no_emite(self, totem: Totem, hora: FijarHora) -> None:
         hora(2, 17, 0)
         assert totem.emitir(RUTA_FARMACIA).status_code == 409
 
@@ -336,27 +315,9 @@ class TestAcceso:
 
 @pytest.mark.django_db(transaction=True)
 class TestConcurrencia:
-    def correr(self, acciones: list[Callable[[], "Respuesta"]]) -> list["Respuesta"]:
-        barrera = threading.Barrier(len(acciones))
-        respuestas: list[Respuesta] = []
-
-        def correr(accion: Callable[[], "Respuesta"]) -> None:
-            barrera.wait()
-            try:
-                respuestas.append(accion())
-            finally:
-                connection.close()
-
-        hilos = [threading.Thread(target=correr, args=(a,)) for a in acciones]
-        for hilo in hilos:
-            hilo.start()
-        for hilo in hilos:
-            hilo.join()
-        return respuestas
-
     def test_reintentos_simultaneos_crean_un_solo_turno(self, totem: Totem) -> None:
         clave, version = str(uuid.uuid4()), totem.version()
-        respuestas = self.correr(
+        respuestas = simultaneamente(
             [lambda: totem.emitir(RUTA_MUESTRAS, RUT, clave=clave, version=version)] * 4
         )
         assert {r.json()["codigo"] for r in respuestas} == {"A001"}
@@ -368,7 +329,7 @@ class TestConcurrencia:
     ) -> None:
         version = totem.version()
         rut_en_dos_formatos = [{"rut": "12.345.678-5"}, {"rut": "123456785"}] * 2
-        respuestas = self.correr(
+        respuestas = simultaneamente(
             [
                 partial(totem.emitir, RUTA_MUESTRAS, datos, version=version)
                 for datos in rut_en_dos_formatos

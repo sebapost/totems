@@ -20,3 +20,4 @@ si el código usa un nombre, es este.
 | **Dispositivo / equipo** | Tótem o pantalla registrado en el servidor, con identificador y token propios. | `dispositivos.Dispositivo` |
 | **Ámbito del dispositivo** | Un dispositivo solo consulta sus propios datos y solo las operaciones de su tipo. Nunca accede a la API de usuarios. | `dispositivos.permisos` |
 | **Revocar dispositivo** | Desactivar el equipo. Su token deja de ser aceptado. | `Dispositivo.revocar()` |
+| **Jornada** | Período de atención abierto por un supervisor o por un usuario con el permiso `abrir_jornada`. El ámbito inicial es todo el hospital: hay a lo más una jornada activa, y abrirla de nuevo, aun en paralelo, recupera la misma. Sin jornada activa no se asignan turnos. | `atencion.Jornada` |

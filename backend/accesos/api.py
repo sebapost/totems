@@ -25,7 +25,7 @@ from accesos.roles import roles_de, tiene_rol
 from configuracion.models import Servicio, Ventanilla
 
 
-def _usuario(request: Request) -> User:
+def usuario_de(request: Request) -> User:
     usuario = request.user
     assert isinstance(usuario, User), "la vista exige un usuario autenticado"
     return usuario
@@ -88,7 +88,7 @@ class LogoutView(APIView):
 
 class YoView(APIView):
     def get(self, request: Request) -> Response:
-        return Response(UsuarioSerializer(_usuario(request)).data)
+        return Response(UsuarioSerializer(usuario_de(request)).data)
 
 
 class ServicioResumenSerializer(serializers.ModelSerializer[Servicio]):
@@ -120,7 +120,7 @@ class PuestosAutorizadosView(APIView):
     permission_classes = [EsOperador]
 
     def get(self, request: Request) -> Response:
-        usuario = _usuario(request)
+        usuario = usuario_de(request)
         ventanillas = Ventanilla.objects.filter(autorizaciones__usuario=usuario).prefetch_related(
             "servicios"
         )
@@ -137,7 +137,7 @@ class PuestoEnUsoView(APIView):
     permission_classes = [EsOperador]
 
     def get(self, request: Request) -> Response:
-        ventanilla = puesto_en_uso(_usuario(request))
+        ventanilla = puesto_en_uso(usuario_de(request))
         if ventanilla is None:
             raise NotFound("No tiene un puesto en uso.")
         return Response(PuestoSerializer(ventanilla).data)
@@ -146,7 +146,7 @@ class PuestoEnUsoView(APIView):
         datos = EleccionSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         try:
-            ventanilla = elegir_puesto(_usuario(request), datos.validated_data["ventanilla"])
+            ventanilla = elegir_puesto(usuario_de(request), datos.validated_data["ventanilla"])
         except PuestoNoAutorizado as error:
             raise PermissionDenied("No está autorizado para ese puesto.") from error
         except PuestoOcupado as error:
@@ -154,5 +154,5 @@ class PuestoEnUsoView(APIView):
         return Response(PuestoSerializer(ventanilla).data)
 
     def delete(self, request: Request) -> Response:
-        dejar_puesto(_usuario(request))
+        dejar_puesto(usuario_de(request))
         return Response(status=status.HTTP_204_NO_CONTENT)

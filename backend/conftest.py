@@ -3,17 +3,21 @@
 V1 y V2 atienden el servicio A; V3 atiende solo el servicio B.
 """
 
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import time
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import User
+from django.db import connection
 from rest_framework.test import APIClient
 
 from accesos.models import AutorizacionPuesto, Rol
 from accesos.roles import asignar_rol
 from configuracion.models import Cola, Servicio, Ventanilla
+from turnos import reloj
 
 CLAVE = "clave-de-prueba-123"
 
@@ -87,3 +91,39 @@ def equipo(token: str) -> APIClient:
     cliente = APIClient()
     cliente.credentials(HTTP_AUTHORIZATION=f"Dispositivo {token}")
     return cliente
+
+
+SANTIAGO = ZoneInfo("America/Santiago")
+FijarHora = Callable[[int, int, int], None]
+
+
+@pytest.fixture
+def hora(monkeypatch: pytest.MonkeyPatch) -> Iterator[FijarHora]:
+    """Reloj controlado. Por omisión, 2 de diciembre a las 10:00 en Santiago."""
+    actual = [datetime(2026, 12, 2, 10, 0, tzinfo=SANTIAGO)]
+    monkeypatch.setattr(reloj, "ahora", lambda: actual[0])
+
+    def fijar(dia: int, horas: int, minutos: int) -> None:
+        actual[0] = datetime(2026, 12, dia, horas, minutos, tzinfo=SANTIAGO)
+
+    yield fijar
+
+
+def simultaneamente[R](acciones: list[Callable[[], R]]) -> list[R]:
+    """Ejecuta las acciones en hilos que parten a la vez, cada uno con su conexión."""
+    barrera = threading.Barrier(len(acciones))
+    resultados: list[R] = []
+
+    def correr(accion: Callable[[], R]) -> None:
+        barrera.wait()
+        try:
+            resultados.append(accion())
+        finally:
+            connection.close()
+
+    hilos = [threading.Thread(target=correr, args=(a,)) for a in acciones]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+    return resultados

@@ -45,6 +45,10 @@ INSTALLED_APPS = [
     "configuracion",
     "accesos",
     "dispositivos",
+    "pacientes",
+    "flujos",
+    "turnos",
+    "auditoria",
 ]
 
 MIDDLEWARE = [

@@ -56,6 +56,7 @@ class Panel:
     jornada: Jornada | None
     servicios: list[ResumenServicio]
     turno: Turno | None
+    puede_abrir_jornada: bool
 
 
 def _puesto(usuario: User) -> Ventanilla:
@@ -95,7 +96,9 @@ def panel(usuario: User) -> Panel:
         ResumenServicio(servicio, *pendientes.get(servicio.pk, (0, None)))
         for servicio in ventanilla.servicios.all()
     ]
-    return Panel(ventanilla, jornada.activa(), servicios, en_curso(ventanilla))
+    return Panel(
+        ventanilla, jornada.activa(), servicios, en_curso(ventanilla), jornada.puede_abrir(usuario)
+    )
 
 
 def solicitar_siguiente(usuario: User) -> Turno | None:

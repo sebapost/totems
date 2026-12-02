@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from django.contrib.auth.models import User
 from django.db import IntegrityError
 from rest_framework.test import APIClient
 
@@ -102,6 +103,17 @@ class TestCondiciones:
         assert operador.siguiente().status_code == 409
         assert operador.panel()["jornada"] is None
         assert not Turno.objects.exclude(estado=EstadoTurno.PENDIENTE).exists()
+
+    def test_el_panel_dice_si_puede_abrir_la_jornada(
+        self, escenario: Escenario, crear_usuario: CrearUsuario
+    ) -> None:
+        from django.contrib.auth.models import Permission
+
+        operador = Operador(crear_usuario, "op", escenario.v1)
+        assert operador.panel()["puede_abrir_jornada"] is False
+        usuario = User.objects.get(username="op")
+        usuario.user_permissions.add(Permission.objects.get(codename="abrir_jornada"))
+        assert operador.panel()["puede_abrir_jornada"] is True
 
     def test_un_supervisor_sin_rol_de_operador_no_atiende(
         self, crear_usuario: CrearUsuario

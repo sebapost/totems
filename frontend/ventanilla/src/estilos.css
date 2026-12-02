@@ -1,0 +1,48 @@
+/* Puesto de atención: escritorio, lectura rápida y botones claros. */
+:root {
+  --fondo: #f3f6f9;
+  --tarjeta: #ffffff;
+  --texto: #14212e;
+  --tenue: #5b6b7b;
+  --primario: #1f6fb5;
+  --exito: #0f7a43;
+  --error: #a3261b;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); }
+.ventanilla { max-width: 960px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.tarjeta { background: var(--tarjeta); border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px #0002; display: flex; flex-direction: column; gap: 12px; }
+h1, h2 { margin: 0; }
+h2 { font-size: 1.1rem; color: var(--tenue); }
+
+button { font: inherit; font-weight: 600; padding: 12px 18px; border: 0; border-radius: 8px; color: #fff; background: var(--primario); cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.secundario { background: #e3e9ef; color: var(--texto); }
+button.principal { background: var(--exito); font-size: 1.3rem; padding: 20px; }
+
+.ingreso { max-width: 420px; margin: 10vh auto; }
+.ingreso label { display: flex; flex-direction: column; gap: 6px; }
+.ingreso input { font: inherit; padding: 10px; border: 1px solid #c5d0db; border-radius: 6px; }
+
+.puestos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.puestos button { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.puestos span { font-weight: 400; font-size: 0.9rem; }
+
+.cabecera { display: flex; align-items: center; gap: 12px; }
+.cabecera strong { font-size: 1.4rem; margin-right: auto; }
+.jornada { margin: 0; color: var(--tenue); }
+.jornada.cerrada { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 8px; background: #fff4d6; color: var(--texto); }
+
+.colas { width: 100%; border-collapse: collapse; }
+.colas th, .colas td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e9ef; }
+
+.turno .codigo { font-size: 4rem; font-weight: 800; margin: 0; letter-spacing: 0.04em; }
+.turno p { margin: 0; }
+.turno .estado { font-weight: 700; color: var(--primario); }
+.acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+.error { margin: 0; padding: 12px 16px; border-radius: 8px; background: #fde4e1; color: var(--error); font-weight: 600; }

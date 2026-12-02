@@ -62,6 +62,7 @@ class PanelSerializer(serializers.Serializer[Panel]):
     jornada = JornadaSerializer(allow_null=True)
     colas = ServicioPanelSerializer(source="servicios", many=True)
     turno = TurnoEnCursoSerializer(allow_null=True)
+    puede_abrir_jornada = serializers.BooleanField()
 
 
 def _panel(request: Request) -> Response:

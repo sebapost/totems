@@ -14,6 +14,9 @@ from turnos.models import EstadoTurno as E
         (Accion.INICIAR, E.LLAMADO, E.EN_ATENCION),
         (Accion.FINALIZAR, E.EN_ATENCION, E.FINALIZADO),
         (Accion.AUSENTE, E.LLAMADO, E.AUSENTE),
+        (Accion.DEVOLVER, E.ASIGNADO, E.PENDIENTE),
+        (Accion.DEVOLVER, E.LLAMADO, E.PENDIENTE),
+        (Accion.DEVOLVER, E.EN_ATENCION, E.PENDIENTE),
     ],
 )
 def test_transiciones_validas(accion: Accion, desde: E, hacia: E) -> None:
@@ -44,6 +47,8 @@ def test_repetir_una_accion_ya_aplicada_no_cambia_nada(accion: Accion, estado: E
         (Accion.AUSENTE, E.EN_ATENCION),
         (Accion.LLAMAR, E.FINALIZADO),
         (Accion.INICIAR, E.AUSENTE),
+        (Accion.DEVOLVER, E.FINALIZADO),
+        (Accion.DEVOLVER, E.AUSENTE),
     ],
 )
 def test_transiciones_no_permitidas(accion: Accion, estado: E) -> None:

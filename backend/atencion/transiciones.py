@@ -17,6 +17,7 @@ class Accion(StrEnum):
     INICIAR = "iniciar"
     FINALIZAR = "finalizar"
     AUSENTE = "ausente"
+    DEVOLVER = "devolver"
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,11 @@ _REGLAS: dict[Accion, tuple[frozenset[EstadoTurno], EstadoTurno]] = {
     Accion.INICIAR: (frozenset({EstadoTurno.LLAMADO}), EstadoTurno.EN_ATENCION),
     Accion.FINALIZAR: (frozenset({EstadoTurno.EN_ATENCION}), EstadoTurno.FINALIZADO),
     Accion.AUSENTE: (frozenset({EstadoTurno.LLAMADO}), EstadoTurno.AUSENTE),
+    # Vuelve a su cola con su hora de emisión original (sección 7.4).
+    Accion.DEVOLVER: (
+        frozenset({EstadoTurno.ASIGNADO, EstadoTurno.LLAMADO, EstadoTurno.EN_ATENCION}),
+        EstadoTurno.PENDIENTE,
+    ),
 }
 
 EVENTO_DE: dict[Accion, TipoEvento] = {
@@ -50,6 +56,7 @@ EVENTO_DE: dict[Accion, TipoEvento] = {
     Accion.INICIAR: TipoEvento.INICIO_ATENCION,
     Accion.FINALIZAR: TipoEvento.FIN_ATENCION,
     Accion.AUSENTE: TipoEvento.INASISTENCIA,
+    Accion.DEVOLVER: TipoEvento.DEVOLUCION,
 }
 
 # Acciones que publican el llamado en la sala y fijan su hora.

@@ -1,7 +1,7 @@
 """API de la jornada y de la atención en ventanilla."""
 
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -115,6 +115,7 @@ class SiguienteView(APIView):
 
 class AccionSerializer(serializers.Serializer[None]):
     turno = serializers.IntegerField()
+    motivo = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
 
 
 class AccionView(APIView):
@@ -125,8 +126,13 @@ class AccionView(APIView):
             raise NotFound("Acción desconocida.")
         datos = AccionSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
+        motivo = datos.validated_data["motivo"].strip()
+        if accion == Accion.DEVOLVER and not motivo:
+            raise ValidationError({"motivo": "Indique el motivo de la devolución."})
         try:
-            operacion.actuar(usuario_de(request), datos.validated_data["turno"], Accion(accion))
+            operacion.actuar(
+                usuario_de(request), datos.validated_data["turno"], Accion(accion), motivo
+            )
             return _panel(request)
         except _ERRORES as error:
             raise _traducir(error) from error

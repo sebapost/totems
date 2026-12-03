@@ -21,6 +21,7 @@ class TipoEvento(models.TextChoices):
     INICIO_ATENCION = "inicio_atencion", "Inicio de atención"
     FIN_ATENCION = "fin_atencion", "Fin de atención"
     INASISTENCIA = "inasistencia", "Inasistencia"
+    DEVOLUCION = "devolucion", "Devolución a la cola"
     APERTURA_PUESTO = "apertura_puesto", "Apertura de puesto"
     PAUSA_PUESTO = "pausa_puesto", "Pausa de puesto"
     REANUDACION_PUESTO = "reanudacion_puesto", "Reanudación de puesto"

@@ -122,7 +122,8 @@ def liberar(ventanilla: Ventanilla, usuario: User) -> None:
     asignacion.repartir(seleccion.bloquear_colas_de(ventanilla), usuario=usuario)
 
 
-def actuar(usuario: User, turno_id: int, accion: Accion) -> Turno:
+def actuar(usuario: User, turno_id: int, accion: Accion, motivo: str = "") -> Turno:
+    """Aplica la acción al turno del puesto. `motivo` solo se usa al devolver."""
     ventanilla = _puesto(usuario)
     with transaction.atomic():
         # Terminar un turno puede repartir otro: se bloquea en el orden común.
@@ -139,23 +140,27 @@ def actuar(usuario: User, turno_id: int, accion: Accion) -> Turno:
         if isinstance(resolucion, NoPermitida):
             raise TransicionInvalida
         if isinstance(resolucion, Aplicar):
-            _aplicar(usuario, turno, accion, resolucion.hacia)
+            _aplicar(usuario, turno, accion, resolucion.hacia, motivo)
     return turno
 
 
-def _aplicar(usuario: User, turno: Turno, accion: Accion, hacia: EstadoTurno) -> None:
+def _aplicar(usuario: User, turno: Turno, accion: Accion, hacia: EstadoTurno, motivo: str) -> None:
     ahora = reloj.ahora()
+    ventanilla = turno.ventanilla
+    assert ventanilla is not None, "actuar solo trae turnos del puesto"
     turno.estado = hacia
     if accion in LLAMADAS:
         turno.llamado_en = ahora
-    turno.save(update_fields=["estado", "llamado_en"])
+    if hacia == EstadoTurno.PENDIENTE:
+        # Devuelto: vuelve a su cola con su código, prioridad y hora de emisión.
+        turno.ventanilla = None
+    turno.save(update_fields=["estado", "llamado_en", "ventanilla"])
     avisar_cambio([turno.cola_id])
-    if hacia not in EN_CURSO and turno.ventanilla is not None:
-        liberar(turno.ventanilla, usuario)
+    detalle: dict[str, int | str] = {"ventanilla": ventanilla.pk}
+    if accion == Accion.DEVOLVER:
+        detalle["motivo"] = motivo
     Evento.registrar(
-        EVENTO_DE[accion],
-        momento=ahora,
-        usuario=usuario,
-        turno=turno,
-        detalle={"ventanilla": turno.ventanilla_id},
+        EVENTO_DE[accion], momento=ahora, usuario=usuario, turno=turno, detalle=detalle
     )
+    if hacia not in EN_CURSO:
+        liberar(ventanilla, usuario)

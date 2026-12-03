@@ -6,33 +6,43 @@
 import { horaMinutos } from "@turnos/shared/hora";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { ClienteVentanilla, Resultado } from "./api";
+import type { ClienteSupervision } from "./apiSupervision";
 import { accionesPara, ETIQUETA_ACCION, ETIQUETA_ESTADO, esperaTexto } from "./reglas";
+import { Supervision } from "./Supervision";
 import type { AccionTurno, Panel, Puesto, TurnoEnCurso, Usuario } from "./tipos";
 
 type Vista =
   | { fase: "cargando" }
   | { fase: "login" }
   | { fase: "puestos"; usuario: Usuario; puestos: Puesto[] }
-  | { fase: "atencion"; usuario: Usuario; panel: Panel };
+  | { fase: "atencion"; usuario: Usuario; panel: Panel }
+  | { fase: "supervision"; usuario: Usuario };
 
 interface Props {
   cliente: ClienteVentanilla;
+  supervision: ClienteSupervision;
   intervaloMs?: number;
   ahora?: () => Date;
 }
 
 const SIN_TURNOS = "No hay turnos en espera para su puesto.";
 
-export function App({ cliente, intervaloMs = 5000, ahora = () => new Date() }: Props) {
+export function App({
+  cliente,
+  supervision,
+  intervaloMs = 5000,
+  ahora = () => new Date(),
+}: Props) {
   const [vista, setVista] = useState<Vista>({ fase: "cargando" });
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [momento, setMomento] = useState(ahora);
 
-  /** Lleva al operador a su panel, o a elegir puesto si aún no tiene uno. */
+  /** Lleva al supervisor a la supervisión y al operador a su panel, o a elegir puesto. */
   const entrar = useCallback(
     async (usuario: Usuario) => {
+      if (usuario.roles.includes("supervisor")) return setVista({ fase: "supervision", usuario });
       const panel = await cliente.panel();
       if (panel.ok) return setVista({ fase: "atencion", usuario, panel: panel.datos });
       if (panel.status !== 409) {
@@ -117,6 +127,9 @@ export function App({ cliente, intervaloMs = 5000, ahora = () => new Date() }: P
           }}
           alSalir={salir}
         />
+      )}
+      {vista.fase === "supervision" && (
+        <Supervision cliente={supervision} usuario={vista.usuario} alSalir={salir} intervaloMs={intervaloMs} />
       )}
       {vista.fase === "atencion" && (
         <Atencion

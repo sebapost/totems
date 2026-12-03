@@ -52,3 +52,19 @@ button.principal { background: var(--exito); font-size: 1.3rem; padding: 20px; }
 .devolucion { display: flex; flex-direction: column; gap: 8px; }
 .devolucion label { display: flex; flex-direction: column; gap: 6px; }
 .devolucion textarea { font: inherit; padding: 8px; min-height: 64px; border: 1px solid #c5d0db; border-radius: 6px; }
+
+/* Supervisión */
+.jornada.abierta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto); }
+.activos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.activos li { padding: 10px 0; border-bottom: 1px solid #e3e9ef; display: flex; flex-direction: column; gap: 8px; }
+.activos .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.activos .fila strong { font-size: 1.2rem; min-width: 4.5em; }
+.activos .fila button { padding: 6px 12px; }
+.activos .fila > span:nth-of-type(n) { color: var(--tenue); }
+.activos select { font: inherit; padding: 8px; border: 1px solid #c5d0db; border-radius: 6px; }
+tr.alerta td { color: var(--error); font-weight: 600; }
+.colas { display: block; overflow-x: auto; }
+@media (max-width: 640px) {
+  .ventanilla { padding: 16px; }
+  .cabecera { flex-wrap: wrap; }
+}

@@ -28,6 +28,7 @@ export interface Jornada {
   dia: string;
   abierta_en: string;
   abierta_por: string;
+  cerrada_en?: string | null;
 }
 
 export interface ColaDelPuesto {

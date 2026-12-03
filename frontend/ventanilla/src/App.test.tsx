@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteVentanilla, Resultado } from "./api";
+import type { ClienteSupervision } from "./apiSupervision";
 import { App } from "./App";
 import type { EstadoTurno, Jornada, Panel, Puesto } from "./tipos";
 
@@ -114,7 +115,8 @@ class Servidor implements ClienteVentanilla {
 
 async function iniciar(servidor = new Servidor(), props: { intervaloMs?: number } = {}) {
   const usuario = userEvent.setup();
-  render(<App cliente={servidor} ahora={() => new Date("2026-12-02T12:30:00Z")} {...props} />);
+  const supervision = {} as ClienteSupervision; // Un operador nunca la usa.
+  render(<App cliente={servidor} supervision={supervision} ahora={() => new Date("2026-12-02T12:30:00Z")} {...props} />);
   return { servidor, usuario };
 }
 
@@ -384,5 +386,21 @@ describe("preferencia", () => {
     await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
     const turno = await screen.findByRole("region", { name: "Turno en curso" });
     expect(within(turno).queryByText("Preferencial")).not.toBeInTheDocument();
+  });
+});
+
+describe("supervisor", () => {
+  it("al ingresar ve la supervisión y no la elección de puesto", async () => {
+    const servidor = new Servidor();
+    servidor.yo.mockResolvedValue(ok({ username: "sup", roles: ["supervisor"] }));
+    const supervision = {
+      vista: vi.fn(async () => falla(503, "Vista de prueba")),
+      jornadas: vi.fn(async () => ok([])),
+    } as unknown as ClienteSupervision;
+    render(<App cliente={servidor} supervision={supervision} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Vista de prueba");
+    expect(supervision.vista).toHaveBeenCalled();
+    expect(servidor.panel).not.toHaveBeenCalled();
   });
 });

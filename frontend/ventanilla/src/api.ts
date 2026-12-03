@@ -36,11 +36,14 @@ export function leerCookie(nombre: string, cookies: string): string | null {
   return null;
 }
 
-export function clienteVentanilla(
+export type Pedir = <T>(metodo: string, url: string, datos?: unknown) => Promise<Resultado<T>>;
+
+/** Hace una solicitud con la sesión y el CSRF de Django y traduce la respuesta. */
+export function crearPedir(
   fetchFn: typeof fetch = fetch,
   cookies: () => string = () => document.cookie,
-): ClienteVentanilla {
-  async function pedir<T>(metodo: string, url: string, datos?: unknown): Promise<Resultado<T>> {
+): Pedir {
+  return async function pedir<T>(metodo: string, url: string, datos?: unknown): Promise<Resultado<T>> {
     const encabezados: Record<string, string> = {};
     if (metodo !== "GET") encabezados["X-CSRFToken"] = leerCookie("csrftoken", cookies()) ?? "";
     if (datos !== undefined) encabezados["Content-Type"] = "application/json";
@@ -60,8 +63,14 @@ export function clienteVentanilla(
     if (respuesta.ok) return { ok: true, datos: leido as T };
     const mensaje = texto(leido.detail, `El servidor respondió con error ${respuesta.status}.`);
     return { ok: false, status: respuesta.status, mensaje };
-  }
+  };
+}
 
+export function clienteVentanilla(
+  fetchFn: typeof fetch = fetch,
+  cookies: () => string = () => document.cookie,
+): ClienteVentanilla {
+  const pedir = crearPedir(fetchFn, cookies);
   return {
     yo: () => pedir("GET", "/api/auth/yo/"),
     async iniciarSesion(usuario, clave) {

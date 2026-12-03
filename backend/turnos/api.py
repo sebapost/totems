@@ -9,7 +9,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from dispositivos.api import EsTotem, dispositivo_de
-from turnos.emision import PedidoDeEmision, ServicioNoDisponible, VersionAjena, emitir
+from turnos.emision import (
+    DestinoNoDisponible,
+    PedidoDeEmision,
+    ServicioNoDisponible,
+    VersionAjena,
+    emitir,
+)
 from turnos.models import Turno
 from turnos.solicitud import DatosInvalidos, RutaInvalida
 
@@ -53,6 +59,11 @@ class EmisionView(APIView):
             raise ValidationError({"campos": error.campos}) from error
         except VersionAjena as error:
             raise Conflicto("La versión del recorrido no corresponde a este tótem.") from error
+        except DestinoNoDisponible as error:
+            raise Conflicto(
+                f"{error.ventanilla.rotulo_publico} no está atendiendo en este momento. "
+                "Elija otra opción."
+            ) from error
         except ServicioNoDisponible as error:
             raise Conflicto("El servicio no está disponible en este momento.") from error
         estado = status.HTTP_201_CREATED if creado else status.HTTP_200_OK

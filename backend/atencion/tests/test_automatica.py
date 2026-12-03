@@ -223,10 +223,10 @@ class TestDisparadores:
         abierta: None,
         hora: FijarHora,
     ) -> None:
+        from conftest import RUT, RUTA_MUESTRAS, Totem
         from flujos.models import Flujo
         from flujos.publicacion import publicar
         from flujos.tests.test_definicion import flujo_valido
-        from turnos.tests.test_emision import RUT, RUTA_MUESTRAS, Totem
 
         automatica(escenario, SeleccionPuesto.MAYOR_TIEMPO)
         Operador(crear_usuario, "op1", escenario.v1)

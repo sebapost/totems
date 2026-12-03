@@ -21,6 +21,10 @@ from accesos.models import AutorizacionPuesto, Rol
 from accesos.roles import asignar_rol
 from atencion import jornada
 from configuracion.models import Cola, Servicio, Ventanilla
+from dispositivos.models import Dispositivo, TipoDispositivo
+from flujos.models import Flujo
+from flujos.publicacion import publicar
+from flujos.tests.test_definicion import flujo_valido
 from turnos import reloj
 from turnos.models import Turno
 
@@ -150,8 +154,7 @@ def turno_en_cola(
     preferencial: bool = False,
 ) -> Turno:
     """Turno pendiente sin pasar por el tótem, para probar la atención con horas exactas."""
-    from dispositivos.models import Dispositivo, TipoDispositivo
-    from flujos.models import Flujo, VersionFlujo
+    from flujos.models import VersionFlujo
 
     totem, _ = Dispositivo.objects.get_or_create(
         nombre="Tótem de prueba", defaults={"tipo": TipoDispositivo.TOTEM, "huella_token": "0" * 64}
@@ -228,3 +231,54 @@ def op2(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Ope
 @pytest.fixture
 def op3(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
     return Operador(crear_usuario, "op3", escenario.v3)
+
+
+# Tótem de prueba con el flujo válido de flujos/tests/test_definicion.py.
+RUTA_FARMACIA = ["farmacia"]
+RUTA_MUESTRAS = ["lab", "muestras", "general"]
+RUTA_V1 = ["lab", "muestras", "v1"]
+RUT = {"rut": "12.345.678-5"}
+
+
+class Totem:
+    def __init__(self, nombre: str, flujo: Flujo) -> None:
+        self.dispositivo, token = Dispositivo.registrar(nombre, TipoDispositivo.TOTEM)
+        self.dispositivo.flujo = flujo
+        self.dispositivo.save()
+        self.cliente = equipo(token)
+
+    def version(self) -> int:
+        version: int = self.cliente.get("/api/totem/flujo/").json()["version"]
+        return version
+
+    def emitir(
+        self,
+        ruta: list[str],
+        datos: dict[str, str] | None = None,
+        clave: str | None = None,
+        version: int | None = None,
+    ) -> "Respuesta":
+        cuerpo: dict[str, Any] = {
+            "clave": clave or str(uuid.uuid4()),
+            "version": version or self.version(),
+            "ruta": ruta,
+            "datos": datos or {},
+        }
+        return self.cliente.post("/api/totem/emisiones/", cuerpo, format="json")
+
+
+@pytest.fixture
+def admin_user(db: None) -> User:  # reemplaza el de pytest-django: sin correo
+    return User.objects.create_superuser("admin", password="x")
+
+
+@pytest.fixture
+def flujo(escenario: Escenario, admin_user: User) -> Flujo:
+    flujo = Flujo.objects.create(nombre="Hall", borrador=flujo_valido())
+    publicar(flujo.pk, admin_user)
+    return flujo
+
+
+@pytest.fixture
+def totem(flujo: Flujo, hora: FijarHora) -> Totem:
+    return Totem("Tótem hall", flujo)

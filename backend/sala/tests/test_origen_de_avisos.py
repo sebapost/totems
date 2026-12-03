@@ -15,7 +15,7 @@ from accesos.models import Rol
 from accesos.puestos import elegir_puesto
 from atencion import jornada, operacion
 from atencion.transiciones import Accion
-from conftest import CrearUsuario, Escenario, FijarHora, turno_en_cola
+from conftest import RUTA_MUESTRAS, CrearUsuario, Escenario, FijarHora, Totem, turno_en_cola
 from dispositivos.models import Dispositivo, TipoDispositivo
 from flujos.models import Flujo
 from flujos.publicacion import publicar
@@ -23,7 +23,6 @@ from flujos.tests.test_definicion import flujo_valido
 from sala.avisos import grupo_de_cola, grupo_de_dispositivo
 from sala.models import VistaSala
 from turnos import reloj
-from turnos.tests.test_emision import RUTA_MUESTRAS, Totem
 
 pytestmark = pytest.mark.django_db
 

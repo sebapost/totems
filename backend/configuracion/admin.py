@@ -69,6 +69,7 @@ class ServicioAdmin(RegistraCambiosAdmin[Servicio]):
         "hora_apertura",
         "hora_cierre",
         "peso",
+        "politica_destino",
         "habilitado",
     ]
     list_filter = ["habilitado", "cola"]

@@ -2,6 +2,7 @@
 
 from datetime import time
 
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
@@ -73,6 +74,14 @@ class Cola(models.Model):
         return self.nombre
 
 
+class PoliticaDestino(models.TextChoices):
+    """Qué hacer si la ventanilla fija de un botón no está atendiendo (TD-08)."""
+
+    ESPERAR = "esperar", "Conservar la reserva en espera"
+    SUSPENDER = "suspender", "Suspender la emisión con aviso en el tótem"
+    REDIRIGIR = "redirigir", "Redirigir a otra ventanilla autorizada"
+
+
 class Servicio(models.Model):
     nombre_publico = models.CharField(max_length=80)
     prefijo = models.CharField(
@@ -88,6 +97,20 @@ class Servicio(models.Model):
     )
     hora_apertura = models.TimeField()
     hora_cierre = models.TimeField()
+    politica_destino = models.CharField(
+        max_length=10,
+        choices=PoliticaDestino.choices,
+        default=PoliticaDestino.ESPERAR,
+        help_text="Si la ventanilla fija del botón está cerrada o en pausa.",
+    )
+    ventanilla_redireccion = models.ForeignKey(
+        "Ventanilla",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        help_text="Solo para la política de redirección; debe atender este servicio.",
+    )
     peso = models.PositiveSmallIntegerField(
         default=1,
         validators=[MinValueValidator(1), MaxValueValidator(10)],
@@ -101,6 +124,19 @@ class Servicio(models.Model):
                 condition=models.Q(peso__range=(1, 10)), name="servicio_peso_entre_1_y_10"
             ),
             models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        politica_destino=PoliticaDestino.REDIRIGIR,
+                        ventanilla_redireccion__isnull=False,
+                    )
+                    | models.Q(
+                        politica_destino__in=[PoliticaDestino.ESPERAR, PoliticaDestino.SUSPENDER],
+                        ventanilla_redireccion__isnull=True,
+                    )
+                ),
+                name="servicio_redireccion_solo_al_redirigir",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(prefijo__regex=PATRON_PREFIJO),
                 name="servicio_prefijo_mayusculas",
             ),
@@ -112,6 +148,13 @@ class Servicio(models.Model):
 
     def __str__(self) -> str:
         return f"{self.prefijo} · {self.nombre_publico}"
+
+    def clean(self) -> None:
+        redireccion = self.ventanilla_redireccion
+        if redireccion is not None and self.pk and not redireccion.atiende(self):
+            raise ValidationError(
+                {"ventanilla_redireccion": f"{redireccion} no está autorizada para este servicio."}
+            )
 
     def admite_emision(self, hora: time) -> bool:
         return self.habilitado and self.hora_apertura <= hora < self.hora_cierre
@@ -136,3 +179,7 @@ class Ventanilla(models.Model):
 
     def atiende(self, servicio: Servicio) -> bool:
         return self.servicios.filter(pk=servicio.pk).exists()
+
+    def esta_atendiendo(self) -> bool:
+        """Abierta por un operador y sin pausa."""
+        return not self.pausada and self.autorizaciones.filter(en_uso=True).exists()

@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from atencion import asignacion
 from auditoria.models import Evento, TipoEvento
-from configuracion.models import Servicio, Ventanilla
+from configuracion.models import PoliticaDestino, Servicio, Ventanilla
 from dispositivos.models import Dispositivo
 from flujos.definicion import Emitir, leer_definicion
 from flujos.models import VersionFlujo
@@ -31,6 +31,12 @@ class VersionAjena(Exception):
 
 class ServicioNoDisponible(Exception):
     pass
+
+
+class DestinoNoDisponible(Exception):
+    def __init__(self, ventanilla: Ventanilla) -> None:
+        super().__init__(ventanilla.rotulo_publico)
+        self.ventanilla = ventanilla
 
 
 @dataclass(frozen=True)
@@ -81,7 +87,7 @@ def _registrar(
     servicio = Servicio.objects.select_for_update().filter(prefijo=emitir.servicio).first()
     if servicio is None or not servicio.admite_emision(timezone.localtime(ahora).time()):
         raise ServicioNoDisponible
-    ventanilla = _ventanilla_fija(emitir, servicio)
+    destino = _ventanilla_fija(emitir, servicio)
     dia = timezone.localdate(ahora)
     ultimo = Turno.objects.filter(servicio=servicio, dia=dia).aggregate(n=Max("numero"))["n"]
     numero = (ultimo or 0) + 1
@@ -89,7 +95,7 @@ def _registrar(
         codigo=f"{servicio.prefijo}{numero:03d}",
         servicio=servicio,
         cola=servicio.cola,
-        ventanilla_fija=ventanilla,
+        ventanilla_fija=destino.ventanilla,
         preferencial=emitir.preferencial,
         emitido_en=ahora,
         dia=dia,
@@ -104,16 +110,39 @@ def _registrar(
         momento=ahora,
         dispositivo=totem,
         turno=turno,
-        detalle={"codigo": turno.codigo, "servicio": servicio.prefijo},
+        detalle={
+            "codigo": turno.codigo,
+            "servicio": servicio.prefijo,
+            **({"destino": destino.politica} if destino.politica else {}),
+        },
     )
     asignacion.repartir([turno.cola_id], dispositivo=totem)
     return turno
 
 
-def _ventanilla_fija(emitir: Emitir, servicio: Servicio) -> Ventanilla | None:
+@dataclass(frozen=True)
+class Destino:
+    ventanilla: Ventanilla | None
+    # Política aplicada, para la bitácora; None si se usó la ventanilla pedida.
+    politica: dict[str, int | str] | None
+
+
+def _ventanilla_fija(emitir: Emitir, servicio: Servicio) -> Destino:
+    """Ventanilla reservada y, si se aplicó, la política de indisponibilidad (TD-08)."""
     if emitir.ventanilla is None:
-        return None
-    ventanilla = Ventanilla.objects.filter(nombre=emitir.ventanilla).first()
-    if ventanilla is None or not ventanilla.atiende(servicio):
+        return Destino(None, None)
+    pedida = Ventanilla.objects.filter(nombre=emitir.ventanilla).first()
+    if pedida is None or not pedida.atiende(servicio):
         raise ServicioNoDisponible
-    return ventanilla
+    if pedida.esta_atendiendo() or servicio.politica_destino == PoliticaDestino.ESPERAR:
+        return Destino(pedida, None)
+    if servicio.politica_destino == PoliticaDestino.SUSPENDER:
+        raise DestinoNoDisponible(pedida)
+    aplicada = servicio.ventanilla_redireccion
+    assert aplicada is not None, "la base exige la ventanilla al redirigir"
+    detalle: dict[str, int | str] = {
+        "politica": "redirigir",
+        "pedido": pedida.pk,
+        "aplicado": aplicada.pk,
+    }
+    return Destino(aplicada, detalle)

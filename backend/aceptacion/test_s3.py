@@ -10,13 +10,12 @@ from django.utils import timezone
 
 from accesos.models import Rol
 from auditoria.models import Evento, TipoEvento
-from conftest import CrearUsuario, Escenario, FijarHora, equipo, sesion
+from conftest import RUTA_MUESTRAS, CrearUsuario, Escenario, FijarHora, Totem, equipo, sesion
 from dispositivos.models import Dispositivo, TipoDispositivo
 from flujos.models import Flujo
 from flujos.publicacion import publicar
 from flujos.tests.test_definicion import flujo_valido
 from sala.models import VistaSala
-from turnos.tests.test_emision import RUTA_MUESTRAS, Totem
 
 pytestmark = pytest.mark.django_db
 

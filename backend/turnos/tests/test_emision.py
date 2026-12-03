@@ -6,14 +6,24 @@ Casos CP-04 (servicio deshabilitado), CP-06 (reintento) y CP-08 (ficha y bitáco
 import copy
 import uuid
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 
 from auditoria.models import Evento, TipoEvento
-from conftest import Escenario, FijarHora, equipo, simultaneamente
+from conftest import (
+    RUT,
+    RUTA_FARMACIA,
+    RUTA_MUESTRAS,
+    RUTA_V1,
+    Escenario,
+    FijarHora,
+    Totem,
+    equipo,
+    simultaneamente,
+)
 from dispositivos.models import Dispositivo, TipoDispositivo
 from flujos.models import Flujo
 from flujos.publicacion import publicar
@@ -22,60 +32,7 @@ from pacientes.models import FichaPaciente
 from turnos import emision, reloj
 from turnos.models import EstadoTurno, Turno
 
-if TYPE_CHECKING:
-    from rest_framework.response import _MonkeyPatchedResponse as Respuesta
-
 pytestmark = pytest.mark.django_db
-
-
-RUTA_FARMACIA = ["farmacia"]
-RUTA_MUESTRAS = ["lab", "muestras", "general"]
-RUTA_V1 = ["lab", "muestras", "v1"]
-RUT = {"rut": "12.345.678-5"}
-
-
-class Totem:
-    def __init__(self, nombre: str, flujo: Flujo) -> None:
-        self.dispositivo, token = Dispositivo.registrar(nombre, TipoDispositivo.TOTEM)
-        self.dispositivo.flujo = flujo
-        self.dispositivo.save()
-        self.cliente = equipo(token)
-
-    def version(self) -> int:
-        version: int = self.cliente.get("/api/totem/flujo/").json()["version"]
-        return version
-
-    def emitir(
-        self,
-        ruta: list[str],
-        datos: dict[str, str] | None = None,
-        clave: str | None = None,
-        version: int | None = None,
-    ) -> "Respuesta":
-        cuerpo: dict[str, Any] = {
-            "clave": clave or str(uuid.uuid4()),
-            "version": version or self.version(),
-            "ruta": ruta,
-            "datos": datos or {},
-        }
-        return self.cliente.post("/api/totem/emisiones/", cuerpo, format="json")
-
-
-@pytest.fixture
-def admin_user(db: None) -> User:
-    return User.objects.create_superuser("admin", password="x")
-
-
-@pytest.fixture
-def flujo(escenario: Escenario, admin_user: User) -> Flujo:
-    flujo = Flujo.objects.create(nombre="Hall", borrador=flujo_valido())
-    publicar(flujo.pk, admin_user)
-    return flujo
-
-
-@pytest.fixture
-def totem(flujo: Flujo, hora: FijarHora) -> Totem:
-    return Totem("Tótem hall", flujo)
 
 
 class TestCodigo:

@@ -1,0 +1,13 @@
+# Respaldo diario de la base (TD-03). Plantilla: ajustar rutas y usuario al servidor.
+# Instalar: copiar a /etc/systemd/system/ junto con turnos-respaldo.timer y
+#   systemctl daemon-reload && systemctl enable --now turnos-respaldo.timer
+[Unit]
+Description=Respaldo de la base del sistema de turnos
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=turnos
+WorkingDirectory=/opt/turnos/backend
+EnvironmentFile=/etc/turnos/entorno
+ExecStart=/opt/turnos/backend/.venv/bin/python manage.py respaldar --directorio /var/backups/turnos --conservar 14

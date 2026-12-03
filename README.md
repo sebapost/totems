@@ -145,7 +145,46 @@ podman-compose -f deploy/compose.yaml restart
 ```
 
 Después, volver a iniciar Uvicorn. En el servidor del hospital, Uvicorn corre como
-servicio de systemd (se documenta en S6 junto con el respaldo de TD-03).
+servicio de systemd (se documenta en S6). Las pantallas avisan que perdieron la
+conexión, se reconectan solas y vuelven a pedir su estado.
+
+## Respaldo y restauración
+
+El respaldo es la base completa (configuración, turnos, fichas y bitácora) en el
+formato de `pg_dump`. Cada archivo lleva la fecha y hora; uno interrumpido no
+queda con ese nombre. `--conservar` borra los más antiguos:
+
+```bash
+cd backend && uv run python manage.py respaldar --directorio /var/backups/turnos --conservar 14
+```
+
+En el servidor se automatiza con `deploy/systemd/turnos-respaldo.timer` (todos los
+días a las 02:30, y al encender si el equipo estaba apagado a esa hora). Copiar los
+respaldos fuera del servidor es responsabilidad de TI.
+
+Para comprobar un respaldo, restaurarlo en otra base. La base indicada se reemplaza
+completa:
+
+```bash
+cd backend && uv run python manage.py restaurar /var/backups/turnos/turnos-20261202-023000.dump --base turnos_restaurada
+```
+
+```bash
+cd backend && POSTGRES_DB=turnos_restaurada uv run python manage.py shell -c "from turnos.models import Turno; print(Turno.objects.count())"
+```
+
+Para recuperar el servidor real:
+
+1. Detener Uvicorn.
+2. Restaurar sobre la base en uso:
+
+   ```bash
+   cd backend && uv run python manage.py restaurar ARCHIVO --base turnos --sobre-la-base-en-uso
+   ```
+
+3. Volver a iniciar Uvicorn.
+
+Sin esa opción, el comando se niega a tocar la base en uso.
 
 ## Pruebas y calidad
 

@@ -9,6 +9,7 @@ contra un Django real.
 | `recorridos/totem.spec.ts` | CP-05 (RUT, volver, cancelar, expiración), CP-06 (reimpresión) |
 | `recorridos/circuito.spec.ts` | Criterio de salida de S3 y CP-15; CP-10 desde dos ventanillas |
 | `recorridos/pantalla.spec.ts` | CP-18 / PR-13: corte del WebSocket y recuperación de la vista |
+| `recorridos/s4.spec.ts` | CP-13 (devolución), CP-11 (suspender con V1 en pausa) y asignación automática, configurados desde el admin |
 
 ## Ambiente aislado
 

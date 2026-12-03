@@ -33,3 +33,9 @@ si el código usa un nombre, es este.
 | **Vista de sala** | Configuración de una pantalla: colas visibles, cuántos próximos turnos mostrar por cola y cuántos llamados recientes. | `sala.VistaSala` |
 | **Llamados vigentes / próximos / historial** | Vigentes: turnos en estado llamado, el más reciente primero. Próximos: pendientes de cada cola en orden de cola. Historial: últimos llamados (incluye los vigentes) en orden inverso. Solo código, rótulo del destino y hora. | `sala.estado` |
 | **Aviso a la sala** | Mensaje sin datos que se envía por WebSocket después de confirmar un cambio en una cola; la pantalla vuelve a consultar su estado por REST. | `sala.avisos` |
+| **Puesto en pausa** | Puesto abierto que no recibe asignaciones nuevas; su turno en curso se puede terminar. Pausar y reanudar no afectan la jornada. | `Ventanilla.pausada` |
+| **Cerrar puesto** | Dejar el puesto en uso. Exige no tener un turno en curso para no dejarlo asignado a un puesto vacío. | `atencion.puesto.cerrar` |
+| **Puesto libre** | Puesto en uso, sin pausa y sin turno en curso. Lleva la hora desde que espera un turno. | `atencion.asignacion.puestos_libres`, `Ventanilla.libre_desde` |
+| **Asignación automática** | Modo de una cola: el servidor entrega cada turno elegible a un puesto libre, al emitir, al terminar un turno, al abrir o reanudar un puesto y al abrir la jornada. El operador igual puede solicitar a mano. | `AsignacionCola.AUTOMATICA`, `repartir` |
+| **Mayor tiempo disponible / rotación** | Selección del puesto en la asignación automática. Mayor tiempo: el libre hace más tiempo; a igual hora, por nombre. Rotación: por nombre, desde el siguiente al último que recibió un turno de esa cola. | `SeleccionPuesto`, `atencion.motor.ordenar_puestos` |
+| **Cambio de configuración** | Alta o modificación de colas, servicios o ventanillas desde el admin; queda en la bitácora con los campos cambiados. No altera asignaciones vigentes. | `TipoEvento.CAMBIO_CONFIGURACION` |

@@ -11,7 +11,8 @@ from django.contrib.auth.models import User
 from django.db import transaction
 
 from accesos.puestos import dejar_puesto, elegir_puesto, puesto_en_uso
-from atencion.operacion import SinPuesto, en_curso
+from atencion import seleccion
+from atencion.operacion import SinPuesto, en_curso, liberar
 from auditoria.models import Evento, TipoEvento
 from configuracion.models import Ventanilla
 from turnos import reloj
@@ -44,10 +45,15 @@ def abrir(usuario: User, ventanilla_id: int) -> Ventanilla:
         actual = puesto_en_uso(usuario)
         if actual is not None and actual.pk == ventanilla_id:
             return actual
+        destino = Ventanilla.objects.filter(pk=ventanilla_id).first()
+        for puesto in (actual, destino):
+            if puesto is not None:
+                seleccion.bloquear_colas_de(puesto)
         if actual is not None:
             _dejar(usuario, _bloquear(actual))
         ventanilla = elegir_puesto(usuario, ventanilla_id)
         _registrar(TipoEvento.APERTURA_PUESTO, usuario, ventanilla)
+        liberar(ventanilla, usuario)
     return ventanilla
 
 
@@ -63,11 +69,14 @@ def _cambiar_pausa(usuario: User, pausada: bool, tipo: TipoEvento) -> Ventanilla
     if actual is None:
         raise SinPuesto
     with transaction.atomic():
+        seleccion.bloquear_colas_de(actual)
         ventanilla = _bloquear(actual)
         if ventanilla.pausada != pausada:
             ventanilla.pausada = pausada
             ventanilla.save(update_fields=["pausada"])
             _registrar(tipo, usuario, ventanilla)
+            if not pausada and en_curso(ventanilla) is None:
+                liberar(ventanilla, usuario)
     return ventanilla
 
 

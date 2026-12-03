@@ -11,14 +11,14 @@ from datetime import datetime
 
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import Count, Min, Q, QuerySet
+from django.db.models import Count, Min
 
 from accesos.puestos import puesto_en_uso
-from atencion import jornada, seleccion
+from atencion import asignacion, jornada, seleccion
 from atencion.models import Jornada
 from atencion.transiciones import EVENTO_DE, LLAMADAS, Accion, Aplicar, NoPermitida, resolver
 from auditoria.models import Evento
-from configuracion.models import Cola, Servicio, Ventanilla
+from configuracion.models import Servicio, Ventanilla
 from sala.avisos import avisar_cambio
 from turnos import reloj
 from turnos.models import EN_CURSO, EstadoTurno, Turno
@@ -77,20 +77,11 @@ def en_curso(ventanilla: Ventanilla) -> Turno | None:
     )
 
 
-def elegibles(ventanilla: Ventanilla) -> QuerySet[Turno]:
-    """Pendientes de los servicios del puesto, sin las reservas de otros puestos."""
-    return Turno.objects.filter(
-        Q(ventanilla_fija__isnull=True) | Q(ventanilla_fija=ventanilla),
-        estado=EstadoTurno.PENDIENTE,
-        servicio__in=ventanilla.servicios.all(),
-    )
-
-
 def panel(usuario: User) -> Panel:
     ventanilla = _puesto(usuario)
     pendientes: dict[int, tuple[int, datetime]] = {
         fila["servicio"]: (fila["pendientes"], fila["espera_desde"])
-        for fila in elegibles(ventanilla)
+        for fila in seleccion.elegibles(ventanilla)
         .values("servicio")
         .annotate(pendientes=Count("pk"), espera_desde=Min("emitido_en"))
     }
@@ -111,15 +102,13 @@ def solicitar_siguiente(usuario: User) -> Turno | None:
     if jornada.activa() is None:
         raise SinJornada
     with transaction.atomic():
-        reglas = seleccion.bloquear_colas(
-            Cola.objects.filter(servicios__ventanillas=ventanilla).values_list("pk", flat=True)
-        )
+        reglas = seleccion.bloquear_colas_de(ventanilla)
         # Un solo escritor por puesto: una solicitud repetida espera y recupera la primera.
         Ventanilla.objects.select_for_update().filter(pk=ventanilla.pk).first()
         actual = en_curso(ventanilla)
         if actual:
             return actual
-        tomado = seleccion.tomar(elegibles(ventanilla), reglas)
+        tomado = seleccion.tomar(seleccion.elegibles(ventanilla), reglas)
         if tomado is None:
             return None
         turno, eleccion = tomado
@@ -127,9 +116,17 @@ def solicitar_siguiente(usuario: User) -> Turno | None:
     return turno
 
 
+def liberar(ventanilla: Ventanilla, usuario: User) -> None:
+    """El puesto queda libre desde ahora y, si su cola es automática, recibe el siguiente."""
+    Ventanilla.objects.filter(pk=ventanilla.pk).update(libre_desde=reloj.ahora())
+    asignacion.repartir(seleccion.bloquear_colas_de(ventanilla), usuario=usuario)
+
+
 def actuar(usuario: User, turno_id: int, accion: Accion) -> Turno:
     ventanilla = _puesto(usuario)
     with transaction.atomic():
+        # Terminar un turno puede repartir otro: se bloquea en el orden común.
+        seleccion.bloquear_colas_de(ventanilla)
         turno = (
             Turno.objects.select_for_update(of=("self",))
             .select_related("servicio")
@@ -153,6 +150,8 @@ def _aplicar(usuario: User, turno: Turno, accion: Accion, hacia: EstadoTurno) ->
         turno.llamado_en = ahora
     turno.save(update_fields=["estado", "llamado_en"])
     avisar_cambio([turno.cola_id])
+    if hacia not in EN_CURSO and turno.ventanilla is not None:
+        liberar(turno.ventanilla, usuario)
     Evento.registrar(
         EVENTO_DE[accion],
         momento=ahora,

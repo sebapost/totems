@@ -13,6 +13,16 @@ class OrdenCola(models.TextChoices):
     ALTERNANCIA = "alternancia", "Alternancia ponderada entre sus servicios"
 
 
+class AsignacionCola(models.TextChoices):
+    SOLICITUD = "solicitud", "A solicitud del operador"
+    AUTOMATICA = "automatica", "Automática a un puesto libre"
+
+
+class SeleccionPuesto(models.TextChoices):
+    MAYOR_TIEMPO = "mayor_tiempo", "Puesto libre hace más tiempo"
+    ROTACION = "rotacion", "Rotación entre puestos"
+
+
 class Cola(models.Model):
     """Reglas de orden en atencion.motor; se documentan en docs/glosario.md."""
 
@@ -24,13 +34,39 @@ class Cola(models.Model):
     posicion_ciclo = models.PositiveIntegerField(
         default=0, editable=False, help_text="Lugar del ciclo de alternancia que sigue."
     )
+    asignacion = models.CharField(
+        max_length=12, choices=AsignacionCola.choices, default=AsignacionCola.SOLICITUD
+    )
+    seleccion_puesto = models.CharField(
+        max_length=12,
+        choices=SeleccionPuesto.choices,
+        default=SeleccionPuesto.MAYOR_TIEMPO,
+        help_text="Solo para la asignación automática.",
+    )
+    ultima_ventanilla = models.ForeignKey(
+        "Ventanilla",
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="Último puesto que recibió un turno automático (rotación).",
+    )
 
     class Meta:
         ordering = ["nombre"]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(orden__in=OrdenCola.values), name="cola_orden_valido"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(asignacion__in=AsignacionCola.values),
+                name="cola_asignacion_valida",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(seleccion_puesto__in=SeleccionPuesto.values),
+                name="cola_seleccion_valida",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -87,6 +123,9 @@ class Ventanilla(models.Model):
     servicios = models.ManyToManyField(Servicio, related_name="ventanillas", blank=True)
     pausada = models.BooleanField(
         default=False, editable=False, help_text="En pausa no recibe nuevas asignaciones."
+    )
+    libre_desde = models.DateTimeField(
+        null=True, blank=True, editable=False, help_text="Desde cuándo espera un turno."
     )
 
     class Meta:

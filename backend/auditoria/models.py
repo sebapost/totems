@@ -25,6 +25,7 @@ class TipoEvento(models.TextChoices):
     PAUSA_PUESTO = "pausa_puesto", "Pausa de puesto"
     REANUDACION_PUESTO = "reanudacion_puesto", "Reanudación de puesto"
     CIERRE_PUESTO = "cierre_puesto", "Cierre de puesto"
+    CAMBIO_CONFIGURACION = "cambio_configuracion", "Cambio de configuración"
 
 
 class Evento(models.Model):

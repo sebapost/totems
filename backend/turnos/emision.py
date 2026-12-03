@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from atencion import asignacion
 from auditoria.models import Evento, TipoEvento
 from configuracion.models import Servicio, Ventanilla
 from dispositivos.models import Dispositivo
@@ -105,6 +106,7 @@ def _registrar(
         turno=turno,
         detalle={"codigo": turno.codigo, "servicio": servicio.prefijo},
     )
+    asignacion.repartir([turno.cola_id], dispositivo=totem)
     return turno
 
 

@@ -2,7 +2,15 @@
 
 from datetime import datetime, timedelta
 
-from atencion.motor import Candidato, ReglaCola, ciclo_de, elegir, secuencia
+from atencion.motor import (
+    Candidato,
+    PuestoLibre,
+    ReglaCola,
+    ciclo_de,
+    elegir,
+    ordenar_puestos,
+    secuencia,
+)
 
 INICIO = datetime(2026, 12, 2, 9, 0)
 
@@ -112,3 +120,28 @@ class TestVariasColas:
         candidatos = [turno(8, 0, cola=1), turno(3, 0, "B", cola=2)]
         eleccion = elegir(candidatos, {1: ReglaCola(), 2: ReglaCola()})
         assert eleccion is not None and eleccion.turno == 3
+
+
+class TestOrdenDePuestos:
+    V1 = PuestoLibre(1, "V1", INICIO + timedelta(minutes=5))
+    V2 = PuestoLibre(2, "V2", INICIO)
+    V3 = PuestoLibre(3, "V3", INICIO + timedelta(minutes=1))
+
+    def test_cp10_mayor_tiempo_disponible_elige_al_libre_hace_mas(self) -> None:
+        orden = ordenar_puestos([self.V1, self.V2, self.V3], "mayor_tiempo", None)
+        assert [p.nombre for p in orden] == ["V2", "V3", "V1"]
+
+    def test_a_igual_tiempo_disponible_decide_el_nombre(self) -> None:
+        b = PuestoLibre(9, "B", INICIO)
+        a = PuestoLibre(8, "A", INICIO)
+        assert [p.nombre for p in ordenar_puestos([b, a], "mayor_tiempo", None)] == ["A", "B"]
+
+    def test_cp10_rotacion_parte_por_el_primero_y_sigue_al_ultimo_usado(self) -> None:
+        puestos = [self.V2, self.V3, self.V1]
+        assert [p.nombre for p in ordenar_puestos(puestos, "rotacion", None)] == ["V1", "V2", "V3"]
+        assert [p.nombre for p in ordenar_puestos(puestos, "rotacion", "V1")] == ["V2", "V3", "V1"]
+        assert [p.nombre for p in ordenar_puestos(puestos, "rotacion", "V3")] == ["V1", "V2", "V3"]
+
+    def test_la_rotacion_sigue_aunque_el_ultimo_ya_no_este_libre(self) -> None:
+        orden = ordenar_puestos([self.V1, self.V3], "rotacion", "V2")
+        assert [p.nombre for p in orden] == ["V3", "V1"]

@@ -101,3 +101,31 @@ def secuencia(candidatos: Sequence[Candidato], regla: ReglaCola, cantidad: int) 
         if eleccion.posicion is not None:
             regla = replace(regla, posicion=eleccion.posicion)
     return elegidos
+
+
+type SeleccionPuesto = Literal["rotacion", "mayor_tiempo"]
+
+
+@dataclass(frozen=True)
+class PuestoLibre:
+    id: int
+    nombre: str
+    libre_desde: datetime
+
+
+def ordenar_puestos(
+    puestos: Sequence[PuestoLibre], seleccion: SeleccionPuesto, ultimo: str | None
+) -> list[PuestoLibre]:
+    """Orden en que se ofrecen los puestos libres para una asignación automática.
+
+    - Mayor tiempo disponible: el libre hace más tiempo; a igual tiempo, por nombre.
+    - Rotación: por nombre, partiendo por el siguiente al último que recibió un
+      turno de la cola (aunque ese ya no esté libre); sin último, desde el primero.
+    """
+    if seleccion == "mayor_tiempo":
+        return sorted(puestos, key=lambda p: (p.libre_desde, p.nombre))
+    por_nombre = sorted(puestos, key=lambda p: p.nombre)
+    if ultimo is None:
+        return por_nombre
+    despues = [p for p in por_nombre if p.nombre > ultimo]
+    return despues + [p for p in por_nombre if p.nombre <= ultimo]

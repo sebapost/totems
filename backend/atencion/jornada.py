@@ -6,8 +6,10 @@ from django.utils import timezone
 
 from accesos.models import Rol
 from accesos.roles import tiene_rol
+from atencion import asignacion
 from atencion.models import Jornada
 from auditoria.models import Evento, TipoEvento
+from configuracion.models import Cola
 from turnos import reloj
 
 
@@ -30,6 +32,7 @@ def abrir(usuario: User) -> tuple[Jornada, bool]:
             nueva = Jornada.objects.create(
                 dia=timezone.localdate(ahora), abierta_en=ahora, abierta_por=usuario
             )
+            asignacion.repartir(Cola.objects.values_list("pk", flat=True), usuario=usuario)
             Evento.registrar(
                 TipoEvento.APERTURA_JORNADA,
                 momento=ahora,

@@ -165,6 +165,14 @@ Frontend (pruebas y tipos de todas las SPA):
 cd frontend && pnpm test && pnpm typecheck
 ```
 
+Recorridos extremo a extremo con Playwright entre el tótem, la ventanilla y la
+pantalla, en un ambiente aislado (base `turnos_e2e`, puertos 8100 y 6173-6175); la
+preparación está en [tests/e2e/README.md](tests/e2e/README.md):
+
+```bash
+cd tests/e2e && pnpm test
+```
+
 Los casos del RUT viven en `tests/contratos/rut.json` y los usan las pruebas de
 ambos lados, para que la SPA y el servidor acepten exactamente lo mismo.
 

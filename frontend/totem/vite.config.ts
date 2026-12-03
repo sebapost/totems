@@ -1,9 +1,14 @@
 import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
-  plugins: [react()],
-  base: "/totem/",
-  server: { proxy: { "/api": "http://127.0.0.1:8000" } },
-  test: { environment: "jsdom", setupFiles: ["./src/preparar-pruebas.ts"] },
+export default defineConfig(({ mode }) => {
+  // Django al que se redirige /api (y /ws); las pruebas e2e usan otro servidor.
+  const API = loadEnv(mode, ".", "TURNOS_").TURNOS_API ?? "127.0.0.1:8000";
+  return {
+    plugins: [react()],
+    base: "/totem/",
+    server: { proxy: { "/api": `http://${API}` } },
+    test: { environment: "jsdom", setupFiles: ["./src/preparar-pruebas.ts"] },
+  };
 });

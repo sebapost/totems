@@ -1,0 +1,4 @@
+packages: []
+
+# Solo instalar versiones publicadas hace al menos 14 días (en minutos).
+minimumReleaseAge: 20160

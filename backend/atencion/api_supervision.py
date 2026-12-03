@@ -1,0 +1,106 @@
+"""API del supervisor: vista general (TD-26)."""
+
+from typing import Any
+
+from rest_framework import serializers
+from rest_framework.permissions import BasePermission
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accesos.models import Rol
+from accesos.roles import tiene_rol
+from atencion import supervision
+from atencion.api import JornadaSerializer
+from configuracion.models import Cola, Servicio, Ventanilla
+from turnos.models import Turno
+
+
+class EsSupervisor(BasePermission):
+    def has_permission(self, request: Request, view: Any) -> bool:
+        return tiene_rol(request.user, Rol.SUPERVISOR)
+
+
+class ServicioSupervisionSerializer(serializers.ModelSerializer[Servicio]):
+    servicio = serializers.CharField(source="prefijo")
+    nombre = serializers.CharField(source="nombre_publico")
+    pendientes = serializers.IntegerField()
+    espera_desde = serializers.DateTimeField(allow_null=True)
+
+    class Meta:
+        model = Servicio
+        fields = ["servicio", "nombre", "pendientes", "espera_desde"]
+
+
+class ColaSupervisionSerializer(serializers.ModelSerializer[Cola]):
+    servicios = ServicioSupervisionSerializer(many=True)
+
+    class Meta:
+        model = Cola
+        fields = ["id", "nombre", "servicios"]
+
+
+class TurnoDePuestoSerializer(serializers.ModelSerializer[Turno]):
+    class Meta:
+        model = Turno
+        fields = ["id", "codigo", "estado"]
+
+
+class PuestoSupervisionSerializer(serializers.Serializer[supervision.Puesto]):
+    id = serializers.IntegerField(source="ventanilla.pk")
+    nombre = serializers.CharField(source="ventanilla.nombre")
+    rotulo = serializers.CharField(source="ventanilla.rotulo_publico")
+    estado = serializers.CharField()
+    operador = serializers.CharField(allow_null=True)
+    turno = TurnoDePuestoSerializer(allow_null=True)
+
+
+class VentanillaBreveSerializer(serializers.ModelSerializer[Ventanilla]):
+    class Meta:
+        model = Ventanilla
+        fields = ["id", "nombre"]
+
+
+class TurnoActivoSerializer(serializers.ModelSerializer[Turno]):
+    servicio = serializers.CharField(source="servicio.prefijo")
+    ventanilla = VentanillaBreveSerializer(allow_null=True)
+
+    class Meta:
+        model = Turno
+        fields = [
+            "id",
+            "codigo",
+            "servicio",
+            "estado",
+            "ventanilla",
+            "preferencial",
+            "emitido_en",
+            "llamado_en",
+        ]
+
+
+class EquipoSerializer(serializers.Serializer[supervision.Equipo]):
+    id = serializers.IntegerField(source="dispositivo.pk")
+    nombre = serializers.CharField(source="dispositivo.nombre")
+    tipo = serializers.CharField(source="dispositivo.tipo")
+    activo = serializers.BooleanField(source="dispositivo.activo")
+    ultima_comunicacion = serializers.DateTimeField(
+        source="dispositivo.ultima_comunicacion", allow_null=True
+    )
+    conexion = serializers.CharField()
+
+
+class VistaSerializer(serializers.Serializer[supervision.Vista]):
+    generado_en = serializers.DateTimeField()
+    jornada = JornadaSerializer(allow_null=True)
+    colas = ColaSupervisionSerializer(many=True)
+    puestos = PuestoSupervisionSerializer(many=True)
+    turnos = TurnoActivoSerializer(many=True)
+    equipos = EquipoSerializer(many=True)
+
+
+class SupervisionView(APIView):
+    permission_classes = [EsSupervisor]
+
+    def get(self, request: Request) -> Response:
+        return Response(VistaSerializer(supervision.vista()).data)

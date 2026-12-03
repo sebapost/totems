@@ -1,6 +1,6 @@
 from django.urls import path
 
-from atencion import api
+from atencion import api, api_supervision
 
 urlpatterns = [
     path("jornada/", api.JornadaView.as_view()),
@@ -8,4 +8,5 @@ urlpatterns = [
     path("operador/atencion/", api.PanelView.as_view()),
     path("operador/atencion/siguiente/", api.SiguienteView.as_view()),
     path("operador/atencion/<str:accion>/", api.AccionView.as_view()),
+    path("supervision/", api_supervision.SupervisionView.as_view()),
 ]

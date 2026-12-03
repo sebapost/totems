@@ -11,17 +11,30 @@ import pytest
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.testing.websocket import WebsocketCommunicator
+from django.contrib.auth.models import User
 from django.db import transaction
 
+from accesos.models import AutorizacionPuesto, Rol
+from accesos.puestos import elegir_puesto
+from accesos.roles import asignar_rol
+from atencion import jornada, operacion
 from config.asgi import application
-from conftest import Escenario
+from conftest import Escenario, turno_en_cola
 from dispositivos.models import Dispositivo, TipoDispositivo
 from sala.avisos import avisar_cambio, avisar_reconfiguracion
 from sala.models import VistaSala
+from turnos import reloj
+from turnos.models import EstadoTurno
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 SUBPROTOCOLO = "turnos.dispositivo"
+REDIS_CAIDO = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": ["redis://127.0.0.1:1/0"]},  # puerto sin servidor
+    }
+}
 
 
 def pantalla(nombre: str, *colas: int) -> tuple[Dispositivo, str]:
@@ -142,3 +155,34 @@ def test_una_pantalla_sin_configurar_no_se_conecta(escenario: Escenario) -> None
 def test_una_pagina_de_otro_origen_no_se_conecta(escenario: Escenario) -> None:
     _, token = pantalla("Sala A", escenario.servicio_a.cola_id)
     assert rechazada(SUBPROTOCOLO, token, origen=b"https://otro.example")
+
+
+def test_si_redis_falla_la_operacion_igual_se_confirma(
+    escenario: Escenario, settings: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """El aviso es accesorio: el estado ya quedó en PostgreSQL y la pantalla se pone al día."""
+    settings.CHANNEL_LAYERS = REDIS_CAIDO
+    sup = User.objects.create_superuser("sup")
+    asignar_rol(sup, Rol.SUPERVISOR)
+    jornada.abrir(sup)
+    operador = User.objects.create_user("op")
+    asignar_rol(operador, Rol.OPERADOR)
+    AutorizacionPuesto.objects.create(usuario=operador, ventanilla=escenario.v1)
+    elegir_puesto(operador, escenario.v1.pk)
+    turno = turno_en_cola(escenario.servicio_a, reloj.ahora())
+
+    operacion.solicitar_siguiente(operador)
+
+    turno.refresh_from_db()
+    assert turno.estado == EstadoTurno.ASIGNADO
+    assert "on_commit" in caplog.text
+
+
+def test_reconfigurar_una_pantalla_sin_redis_no_falla(
+    escenario: Escenario, settings: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings.CHANNEL_LAYERS = REDIS_CAIDO
+    dispositivo, _ = pantalla("Sala A", escenario.servicio_a.cola_id)
+    with transaction.atomic():
+        avisar_reconfiguracion(dispositivo.pk)
+    assert "on_commit" in caplog.text

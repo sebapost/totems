@@ -3,12 +3,13 @@
 Casos CP-10 (asignación simultánea en modo manual) y CP-15 (llamado y registro).
 """
 
+import threading
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
 from accesos.models import Rol
@@ -92,15 +93,21 @@ class TestCondiciones:
         self, escenario: Escenario, crear_usuario: CrearUsuario, abierta: None
     ) -> None:
         cliente = sesion(crear_usuario("op", Rol.OPERADOR, (escenario.v1,)))
-        assert cliente.get("/api/operador/atencion/").status_code == 409
-        assert cliente.post("/api/operador/atencion/siguiente/").status_code == 409
+        for respuesta in (
+            cliente.get("/api/operador/atencion/"),
+            cliente.post("/api/operador/atencion/siguiente/"),
+        ):
+            assert respuesta.status_code == 409
+            assert respuesta.json() == {"detail": "Elija un puesto antes de atender."}
 
     def test_sin_jornada_no_se_asigna(
         self, escenario: Escenario, crear_usuario: CrearUsuario
     ) -> None:
         operador = Operador(crear_usuario, "op", escenario.v1)
         turno_en_cola(escenario.servicio_a, a_las(9, 0))
-        assert operador.siguiente().status_code == 409
+        respuesta = operador.siguiente()
+        assert respuesta.status_code == 409
+        assert respuesta.json() == {"detail": "No hay una jornada abierta."}
         assert operador.panel()["jornada"] is None
         assert not Turno.objects.exclude(estado=EstadoTurno.PENDIENTE).exists()
 
@@ -201,6 +208,12 @@ class TestAsignacionManual:
         assert cola["pendientes"] == 2
         assert datetime.fromisoformat(cola["espera_desde"]) == a_las(9, 0)
 
+    def test_un_servicio_sin_pendientes_muestra_cero(
+        self, escenario: Escenario, op3: Operador
+    ) -> None:
+        [cola] = op3.panel()["colas"]
+        assert (cola["servicio"], cola["pendientes"], cola["espera_desde"]) == ("B", 0, None)
+
     def test_la_base_impide_un_pendiente_con_ventanilla(self, escenario: Escenario) -> None:
         turno = turno_en_cola(escenario.servicio_a, a_las(9, 0))
         turno.ventanilla = escenario.v1
@@ -256,6 +269,9 @@ class TestAtencion:
             TipoEvento.FIN_ATENCION,
         ]
         assert eventos_de(a002)[-1] == TipoEvento.INASISTENCIA
+        for evento in Evento.objects.filter(turno=a001).exclude(tipo=TipoEvento.ASIGNACION):
+            assert evento.detalle == {"ventanilla": escenario.v1.pk}
+            assert evento.usuario is not None and evento.usuario.username == "op1"
 
     def test_terminar_libera_el_puesto_para_el_siguiente(
         self, escenario: Escenario, op1: Operador
@@ -274,6 +290,7 @@ class TestAtencion:
         op1.siguiente()
         respuesta = op1.accion("finalizar", turno)
         assert respuesta.status_code == 409
+        assert respuesta.json() == {"detail": "El estado del turno no permite esa acción."}
         turno.refresh_from_db()
         assert turno.estado == EstadoTurno.ASIGNADO
 
@@ -291,13 +308,22 @@ class TestAtencion:
     ) -> None:
         turno = turno_en_cola(escenario.servicio_a, a_las(9, 0))
         op1.siguiente()
-        assert op2.accion("llamar", turno).status_code == 404
+        respuesta = op2.accion("llamar", turno)
+        assert respuesta.status_code == 404
+        assert respuesta.json() == {"detail": "El turno no está asignado a su puesto."}
         turno.refresh_from_db()
         assert turno.estado == EstadoTurno.ASIGNADO
 
     def test_una_accion_desconocida_no_existe(self, escenario: Escenario, op1: Operador) -> None:
         turno = turno_en_cola(escenario.servicio_a, a_las(9, 0))
-        assert op1.accion("borrar", turno).status_code == 404
+        respuesta = op1.accion("borrar", turno)
+        assert respuesta.status_code == 404
+        assert respuesta.json() == {"detail": "Acción desconocida."}
+
+    def test_una_accion_sin_turno_se_rechaza(self, op1: Operador) -> None:
+        respuesta = op1.cliente.post("/api/operador/atencion/llamar/", {})
+        assert respuesta.status_code == 400
+        assert "turno" in respuesta.json()
 
     def test_el_panel_muestra_el_turno_en_curso(
         self, escenario: Escenario, op1: Operador, hora: FijarHora
@@ -325,6 +351,25 @@ class TestConcurrencia:
         turno.refresh_from_db()
         assert turno.estado == EstadoTurno.ASIGNADO
         assert Evento.objects.filter(tipo=TipoEvento.ASIGNACION).count() == 1
+
+    def test_un_turno_que_otro_puesto_esta_tomando_no_detiene_al_resto(
+        self, escenario: Escenario, op2: Operador
+    ) -> None:
+        primero = turno_en_cola(escenario.servicio_a, a_las(9, 0))
+        turno_en_cola(escenario.servicio_a, a_las(9, 1))
+        resultado: list[str | None] = []
+
+        with transaction.atomic():
+            # V1 tiene A001 bloqueado mientras lo asigna.
+            Turno.objects.select_for_update().get(pk=primero.pk)
+            hilo = threading.Thread(target=lambda: resultado.append(op2.turno_siguiente()))
+            hilo.start()
+            hilo.join(timeout=5)
+            bloqueado = hilo.is_alive()
+        hilo.join()
+
+        assert not bloqueado, "V2 esperó el bloqueo de V1 en vez de tomar el siguiente"
+        assert resultado == ["A002"]
 
     def test_un_puesto_que_pide_dos_veces_a_la_vez_recibe_un_turno(
         self, escenario: Escenario, op1: Operador

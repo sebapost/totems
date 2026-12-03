@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from configuracion.models import Servicio, Ventanilla
-from conftest import SANTIAGO, Escenario, equipo, turno_en_cola
+from conftest import SANTIAGO, Escenario, FijarHora, equipo, turno_en_cola
 from dispositivos.models import Dispositivo, TipoDispositivo
 from sala.models import VistaSala
 from turnos.models import EstadoTurno, Turno
@@ -71,6 +71,25 @@ def test_cp15_muestra_llamados_proximos_e_historial(escenario: Escenario, sala_a
     ]
 
 
+def test_cada_llamado_lleva_su_hora_y_el_estado_su_momento(
+    escenario: Escenario, hora: FijarHora
+) -> None:
+    hora(2, 9, 30)
+    llamado(escenario.servicio_a, a_las(9, 0), escenario.v1, a_las(9, 6), EstadoTurno.LLAMADO)
+    estado = estado_de(pantalla("Sala A", escenario.servicio_a))
+    assert datetime.fromisoformat(estado["llamados"][0]["llamado_en"]) == a_las(9, 6)
+    assert datetime.fromisoformat(estado["historial"][0]["llamado_en"]) == a_las(9, 6)
+    assert datetime.fromisoformat(estado["generado_en"]) == a_las(9, 30)
+
+
+def test_a_igual_hora_de_llamado_va_primero_el_ultimo_registrado(escenario: Escenario) -> None:
+    a = escenario.servicio_a
+    llamado(a, a_las(9, 0), escenario.v1, a_las(9, 6), EstadoTurno.LLAMADO)
+    llamado(a, a_las(9, 1), escenario.v2, a_las(9, 6), EstadoTurno.LLAMADO)
+    estado = estado_de(pantalla("Sala A", a))
+    assert [ll["codigo"] for ll in estado["llamados"]] == ["A002", "A001"]
+
+
 def test_el_llamado_mas_reciente_va_primero(escenario: Escenario) -> None:
     a = escenario.servicio_a
     llamado(a, a_las(9, 0), escenario.v1, a_las(9, 6), EstadoTurno.LLAMADO)
@@ -107,7 +126,9 @@ def test_solo_expone_datos_publicos(escenario: Escenario, sala_a: None) -> None:
 
 def test_una_pantalla_sin_configurar_lo_informa(escenario: Escenario) -> None:
     _, token = Dispositivo.registrar("Pantalla nueva", TipoDispositivo.PANTALLA)
-    assert equipo(token).get("/api/pantalla/estado/").status_code == 404
+    respuesta = equipo(token).get("/api/pantalla/estado/")
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"detail": "Esta pantalla aún no tiene colas configuradas."}
 
 
 def test_un_totem_no_consulta_la_sala(escenario: Escenario) -> None:

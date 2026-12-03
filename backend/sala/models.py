@@ -1,6 +1,5 @@
 """Configuración de cada pantalla de sala (TD-31, sección 4 «Pantallas»)."""
 
-from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -40,9 +39,3 @@ class VistaSala(models.Model):
 
     def __str__(self) -> str:
         return str(self.dispositivo)
-
-    def clean(self) -> None:
-        if self.dispositivo_id and self.dispositivo.tipo != TipoDispositivo.PANTALLA:
-            raise ValidationError(
-                {"dispositivo": "Solo una pantalla informativa tiene vista de sala."}
-            )

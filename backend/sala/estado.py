@@ -7,6 +7,8 @@ siempre desde la base, así una pantalla que reconecta recupera la vista vigente
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.db.models import QuerySet
+
 from atencion.operacion import ORDEN_DE_COLA
 from configuracion.models import Cola
 from sala.models import VistaSala
@@ -35,12 +37,15 @@ class EstadoSala:
     generado_en: datetime
 
 
-def _llamados(turnos: "list[Turno]") -> list[Llamado]:
-    return [
-        Llamado(t.codigo, t.ventanilla.rotulo_publico if t.ventanilla else "", t.llamado_en)
-        for t in turnos
-        if t.llamado_en is not None
-    ]
+def _llamados(turnos: QuerySet[Turno]) -> list[Llamado]:
+    # Un turno llamado siempre tiene ventanilla y hora de llamado: la base lo exige.
+    llamados = []
+    for codigo, destino, llamado_en in turnos.values_list(
+        "codigo", "ventanilla__rotulo_publico", "llamado_en"
+    ):
+        assert llamado_en is not None, "la consulta solo trae turnos llamados"
+        llamados.append(Llamado(codigo, destino, llamado_en))
+    return llamados
 
 
 def _proximos(cola: Cola, cantidad: int) -> Proximos:
@@ -52,14 +57,12 @@ def _proximos(cola: Cola, cantidad: int) -> Proximos:
 
 def estado_de(vista: VistaSala) -> EstadoSala:
     colas = list(vista.colas.all())
-    llamados = (
-        Turno.objects.select_related("ventanilla")
-        .filter(cola__in=colas, llamado_en__isnull=False)
-        .order_by("-llamado_en", "-pk")
+    llamados = Turno.objects.filter(cola__in=colas, llamado_en__isnull=False).order_by(
+        "-llamado_en", "-pk"
     )
     return EstadoSala(
-        llamados=_llamados(list(llamados.filter(estado=EstadoTurno.LLAMADO))),
+        llamados=_llamados(llamados.filter(estado=EstadoTurno.LLAMADO)),
         proximos=[_proximos(cola, vista.proximos) for cola in colas],
-        historial=_llamados(list(llamados[: vista.historial])),
+        historial=_llamados(llamados[: vista.historial]),
         generado_en=reloj.ahora(),
     )

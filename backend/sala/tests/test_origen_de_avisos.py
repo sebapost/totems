@@ -1,5 +1,6 @@
 """Cada cambio visible en la sala avisa a las pantallas de esa cola, tras confirmarse."""
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
@@ -57,6 +58,15 @@ def operador(escenario: Escenario, crear_usuario: CrearUsuario) -> User:
 
 
 CAMBIO = {"type": "sala.cambio"}
+
+
+def recibir(capa: Any, canal: str) -> Any:
+    """Espera el aviso a lo más un segundo: si no llega, la prueba falla en vez de colgarse."""
+
+    async def con_plazo() -> Any:
+        return await asyncio.wait_for(capa.receive(canal), timeout=1)
+
+    return async_to_sync(con_plazo)()
 
 
 def test_asignar_y_cada_accion_avisan(
@@ -129,10 +139,12 @@ def test_guardar_la_vista_en_el_admin_reconfigura_la_pantalla(
 
     assert respuesta.status_code == 302, respuesta.content.decode()[:2000]
     assert list(VistaSala.objects.get().colas.all()) == [escenario.servicio_a.cola]
-    assert async_to_sync(capa.receive)(canal) == {"type": "sala.reconfigurada"}
+    assert recibir(capa, canal) == {"type": "sala.reconfigurada"}
+    assert str(VistaSala.objects.get()) == "Sala A (Pantalla informativa)"
 
 
 def test_un_totem_no_recibe_vista_de_sala(escenario: Escenario) -> None:
     totem, _ = Dispositivo.registrar("Tótem", TipoDispositivo.TOTEM)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as error:
         VistaSala(dispositivo=totem).full_clean()
+    assert set(error.value.message_dict) == {"dispositivo"}

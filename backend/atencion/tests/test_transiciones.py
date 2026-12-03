@@ -47,7 +47,7 @@ def test_repetir_una_accion_ya_aplicada_no_cambia_nada(accion: Accion, estado: E
     ],
 )
 def test_transiciones_no_permitidas(accion: Accion, estado: E) -> None:
-    assert isinstance(resolver(accion, estado), NoPermitida)
+    assert resolver(accion, estado) == NoPermitida()
 
 
 def test_cada_accion_registra_su_propio_evento() -> None:

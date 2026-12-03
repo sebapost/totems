@@ -31,7 +31,7 @@ class YaAplicada:
 
 @dataclass(frozen=True)
 class NoPermitida:
-    estado: EstadoTurno
+    pass
 
 
 type Resolucion = Aplicar | YaAplicada | NoPermitida
@@ -62,4 +62,4 @@ def resolver(accion: Accion, estado: EstadoTurno) -> Resolucion:
         return Aplicar(hacia)
     if estado == hacia:
         return YaAplicada()
-    return NoPermitida(estado)
+    return NoPermitida()

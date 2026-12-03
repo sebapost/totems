@@ -105,3 +105,23 @@ def test_operador1_puede_abrir_la_jornada_desde_su_ventanilla() -> None:
     cargar()
     assert puede_abrir(User.objects.get(username="operador1"))
     assert not puede_abrir(User.objects.get(username="operador2"))
+
+
+@pytest.mark.parametrize(("horas", "minutos", "segundos"), [(0, 0, 0), (23, 59, 30)])
+def test_los_servicios_de_la_demo_emiten_a_toda_hora(
+    horas: int, minutos: int, segundos: int
+) -> None:
+    from datetime import time
+
+    cargar()
+    for servicio in Servicio.objects.all():
+        assert servicio.admite_emision(time(horas, minutos, segundos)), servicio
+
+
+def test_las_ventanillas_de_la_demo_tienen_rotulo_publico() -> None:
+    cargar()
+    assert dict(Ventanilla.objects.values_list("nombre", "rotulo_publico")) == {
+        "V1": "Ventanilla 1",
+        "V2": "Ventanilla 2",
+        "V3": "Ventanilla 3",
+    }

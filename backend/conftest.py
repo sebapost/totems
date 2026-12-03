@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, time
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -18,9 +19,13 @@ from rest_framework.test import APIClient
 
 from accesos.models import AutorizacionPuesto, Rol
 from accesos.roles import asignar_rol
+from atencion import jornada
 from configuracion.models import Cola, Servicio, Ventanilla
 from turnos import reloj
 from turnos.models import Turno
+
+if TYPE_CHECKING:
+    from rest_framework.response import _MonkeyPatchedResponse as Respuesta
 
 CLAVE = "clave-de-prueba-123"
 
@@ -139,7 +144,10 @@ def simultaneamente[R](acciones: list[Callable[[], R]]) -> list[R]:
 
 
 def turno_en_cola(
-    servicio: Servicio, emitido_en: datetime, ventanilla_fija: Ventanilla | None = None
+    servicio: Servicio,
+    emitido_en: datetime,
+    ventanilla_fija: Ventanilla | None = None,
+    preferencial: bool = False,
 ) -> Turno:
     """Turno pendiente sin pasar por el tótem, para probar la atención con horas exactas."""
     from dispositivos.models import Dispositivo, TipoDispositivo
@@ -158,6 +166,7 @@ def turno_en_cola(
         servicio=servicio,
         cola=servicio.cola,
         ventanilla_fija=ventanilla_fija,
+        preferencial=preferencial,
         emitido_en=emitido_en,
         dia=emitido_en.date(),
         numero=numero,
@@ -165,3 +174,55 @@ def turno_en_cola(
         clave_emision=uuid.uuid4(),
         version_flujo=version,
     )
+
+
+def a_las(horas: int, minutos: int, segundos: int = 0) -> datetime:
+    return datetime(2026, 12, 2, horas, minutos, segundos, tzinfo=SANTIAGO)
+
+
+class Operador:
+    """Operador con sesión y puesto en uso, como en la SPA de ventanilla."""
+
+    def __init__(self, crear_usuario: CrearUsuario, nombre: str, puesto: Ventanilla) -> None:
+        self.cliente = sesion(crear_usuario(nombre, Rol.OPERADOR, (puesto,)))
+        assert (
+            self.cliente.put("/api/operador/puesto/", {"ventanilla": puesto.pk}).status_code == 200
+        )
+
+    def panel(self) -> dict[str, Any]:
+        respuesta = self.cliente.get("/api/operador/atencion/")
+        assert respuesta.status_code == 200, respuesta.content
+        datos: dict[str, Any] = respuesta.json()
+        return datos
+
+    def siguiente(self) -> "Respuesta":
+        return self.cliente.post("/api/operador/atencion/siguiente/")
+
+    def turno_siguiente(self) -> str | None:
+        respuesta = self.siguiente()
+        assert respuesta.status_code == 200, respuesta.content
+        turno = respuesta.json()["turno"]
+        return None if turno is None else str(turno["codigo"])
+
+    def accion(self, accion: str, turno: Turno) -> "Respuesta":
+        return self.cliente.post(f"/api/operador/atencion/{accion}/", {"turno": turno.pk})
+
+
+@pytest.fixture
+def abierta(crear_usuario: CrearUsuario) -> None:
+    jornada.abrir(crear_usuario("sup", Rol.SUPERVISOR))
+
+
+@pytest.fixture
+def op1(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
+    return Operador(crear_usuario, "op1", escenario.v1)
+
+
+@pytest.fixture
+def op2(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
+    return Operador(crear_usuario, "op2", escenario.v2)
+
+
+@pytest.fixture
+def op3(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
+    return Operador(crear_usuario, "op3", escenario.v3)

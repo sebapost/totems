@@ -5,7 +5,6 @@ Casos CP-10 (asignación simultánea en modo manual) y CP-15 (llamado y registro
 
 import threading
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.contrib.auth.models import User
@@ -13,74 +12,18 @@ from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
 from accesos.models import Rol
-from atencion import jornada
 from auditoria.models import Evento, TipoEvento
-from configuracion.models import Ventanilla
 from conftest import (
-    SANTIAGO,
     CrearUsuario,
     Escenario,
     FijarHora,
+    Operador,
+    a_las,
     sesion,
     simultaneamente,
     turno_en_cola,
 )
 from turnos.models import EstadoTurno, Turno
-
-if TYPE_CHECKING:
-    from rest_framework.response import _MonkeyPatchedResponse as Respuesta
-
-
-def a_las(horas: int, minutos: int, segundos: int = 0) -> datetime:
-    return datetime(2026, 12, 2, horas, minutos, segundos, tzinfo=SANTIAGO)
-
-
-class Operador:
-    """Operador con sesión y puesto en uso, como en la SPA de ventanilla."""
-
-    def __init__(self, crear_usuario: CrearUsuario, nombre: str, puesto: Ventanilla) -> None:
-        self.cliente = sesion(crear_usuario(nombre, Rol.OPERADOR, (puesto,)))
-        assert (
-            self.cliente.put("/api/operador/puesto/", {"ventanilla": puesto.pk}).status_code == 200
-        )
-
-    def panel(self) -> dict[str, Any]:
-        respuesta = self.cliente.get("/api/operador/atencion/")
-        assert respuesta.status_code == 200, respuesta.content
-        datos: dict[str, Any] = respuesta.json()
-        return datos
-
-    def siguiente(self) -> "Respuesta":
-        return self.cliente.post("/api/operador/atencion/siguiente/")
-
-    def turno_siguiente(self) -> str | None:
-        respuesta = self.siguiente()
-        assert respuesta.status_code == 200, respuesta.content
-        turno = respuesta.json()["turno"]
-        return None if turno is None else str(turno["codigo"])
-
-    def accion(self, accion: str, turno: Turno) -> "Respuesta":
-        return self.cliente.post(f"/api/operador/atencion/{accion}/", {"turno": turno.pk})
-
-
-@pytest.fixture
-def abierta(crear_usuario: CrearUsuario) -> None:
-    jornada.abrir(crear_usuario("sup", Rol.SUPERVISOR))
-
-
-@pytest.fixture
-def op1(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
-    return Operador(crear_usuario, "op1", escenario.v1)
-
-
-@pytest.fixture
-def op2(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
-    return Operador(crear_usuario, "op2", escenario.v2)
-
-
-@pytest.fixture
-def op3(escenario: Escenario, crear_usuario: CrearUsuario, abierta: None) -> Operador:
-    return Operador(crear_usuario, "op3", escenario.v3)
 
 
 def eventos_de(turno: Turno) -> list[str]:
@@ -185,7 +128,11 @@ class TestAsignacionManual:
         op1.siguiente()
         evento = Evento.objects.get(tipo=TipoEvento.ASIGNACION, turno=turno)
         assert evento.usuario is not None and evento.usuario.username == "op1"
-        assert evento.detalle == {"ventanilla": escenario.v1.pk, "regla": "solicitud_cronologica"}
+        assert evento.detalle == {
+            "ventanilla": escenario.v1.pk,
+            "asignacion": "solicitud",
+            "orden": "emision",
+        }
 
     def test_sin_turnos_el_panel_queda_sin_turno(self, op1: Operador) -> None:
         assert op1.turno_siguiente() is None

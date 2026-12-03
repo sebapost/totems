@@ -9,7 +9,8 @@ from datetime import datetime
 
 from django.db.models import QuerySet
 
-from atencion.operacion import ORDEN_DE_COLA
+from atencion.motor import secuencia
+from atencion.seleccion import candidatos, regla_de
 from configuracion.models import Cola
 from sala.models import VistaSala
 from turnos import reloj
@@ -49,10 +50,11 @@ def _llamados(turnos: QuerySet[Turno]) -> list[Llamado]:
 
 
 def _proximos(cola: Cola, cantidad: int) -> Proximos:
-    pendientes = Turno.objects.filter(cola=cola, estado=EstadoTurno.PENDIENTE).order_by(
-        *ORDEN_DE_COLA
-    )
-    return Proximos(cola.nombre, list(pendientes.values_list("codigo", flat=True)[:cantidad]))
+    """Los pendientes de la cola en la secuencia que aplicaría el motor."""
+    pendientes = Turno.objects.filter(cola=cola, estado=EstadoTurno.PENDIENTE)
+    codigos = dict(pendientes.values_list("pk", "codigo"))
+    orden = secuencia(candidatos(pendientes), regla_de(cola), cantidad)
+    return Proximos(cola.nombre, [codigos[c.id] for c in orden])
 
 
 def estado_de(vista: VistaSala) -> EstadoSala:

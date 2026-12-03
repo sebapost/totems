@@ -6,12 +6,13 @@ from configuracion.models import Cola, Servicio, Ventanilla
 class ServicioEnCola(admin.TabularInline[Servicio, Cola]):
     model = Servicio
     extra = 0
-    fields = ["prefijo", "nombre_publico", "habilitado"]
+    fields = ["prefijo", "nombre_publico", "habilitado", "peso"]
     show_change_link = True
 
 
 @admin.register(Cola)
 class ColaAdmin(admin.ModelAdmin[Cola]):
+    list_display = ["nombre", "orden", "regla_preferencial"]
     search_fields = ["nombre"]
     inlines = [ServicioEnCola]
 
@@ -24,6 +25,7 @@ class ServicioAdmin(admin.ModelAdmin[Servicio]):
         "cola",
         "hora_apertura",
         "hora_cierre",
+        "peso",
         "habilitado",
     ]
     list_filter = ["habilitado", "cola"]

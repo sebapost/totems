@@ -51,6 +51,9 @@ class Turno(models.Model):
     llamado_en = models.DateTimeField(
         null=True, blank=True, help_text="Último llamado, incluidas las repeticiones."
     )
+    preferencial = models.BooleanField(
+        default=False, help_text="Se atiende antes en las colas con regla preferencial."
+    )
     estado = models.CharField(
         max_length=12, choices=EstadoTurno.choices, default=EstadoTurno.PENDIENTE
     )

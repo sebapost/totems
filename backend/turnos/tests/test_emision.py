@@ -112,6 +112,25 @@ class TestCodigo:
         assert respuesta.json()["ventanilla"] == "Ventanilla 1"
         assert Turno.objects.get().ventanilla_fija is not None
 
+    def test_el_boton_preferencial_emite_un_turno_preferencial(
+        self, flujo: Flujo, admin_user: User, hora: FijarHora
+    ) -> None:
+        borrador = copy.deepcopy(flujo_valido())
+        borrador["pantallas"][0]["botones"][1]["emitir"]["preferencial"] = True
+        flujo.borrador = borrador
+        flujo.save()
+        publicar(flujo.pk, admin_user)
+        totem = Totem("Tótem preferencial", flujo)
+
+        ticket = totem.emitir(RUTA_FARMACIA).json()
+
+        assert Turno.objects.get().preferencial is True
+        assert "preferencial" not in ticket
+
+    def test_un_turno_comun_no_es_preferencial(self, totem: Totem) -> None:
+        totem.emitir(RUTA_FARMACIA)
+        assert Turno.objects.get().preferencial is False
+
     def test_sin_destino_fijo_el_turno_queda_en_la_cola(self, totem: Totem) -> None:
         totem.emitir(RUTA_MUESTRAS, RUT)
         assert Turno.objects.get().ventanilla_fija is None

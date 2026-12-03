@@ -9,7 +9,8 @@ Formato:
      "pantallas": [{"id", "titulo", "campos": [...], "botones": [...]}]}
     campo:  {"id", "tipo": "rut", "etiqueta", "obligatorio": false}
     botón:  {"id", "texto", "ir_a": "<pantalla>"}
-         o  {"id", "texto", "emitir": {"servicio": "<prefijo>", "ventanilla": "<nombre>"}}
+         o  {"id", "texto", "emitir": {"servicio": "<prefijo>", "ventanilla": "<nombre>",
+                                      "preferencial": true}}
 """
 
 from collections.abc import Mapping
@@ -42,6 +43,7 @@ class IrA:
 class Emitir:
     servicio: str
     ventanilla: str | None
+    preferencial: bool = False
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,10 @@ def _leer_accion(datos: dict[str, Any], donde: str) -> IrA | Emitir:
     ventanilla = emitir.get("ventanilla")
     if ventanilla is not None and not isinstance(ventanilla, str):
         raise DefinicionInvalida(f"{donde}: «ventanilla» debe ser un texto.")
-    return Emitir(_texto(emitir, "servicio", donde), ventanilla)
+    preferencial = emitir.get("preferencial", False)
+    if not isinstance(preferencial, bool):
+        raise DefinicionInvalida(f"{donde}: «preferencial» debe ser verdadero o falso.")
+    return Emitir(_texto(emitir, "servicio", donde), ventanilla, preferencial)
 
 
 def _leer_boton(datos: Any, donde: str) -> Boton:

@@ -1,8 +1,8 @@
 """Asignación manual y atención en ventanilla (TD-15, TD-16, TD-22, TD-23).
 
-Regla inicial: el operador solicita el siguiente turno elegible para su puesto
-en orden de emisión; a igual hora gana el registrado primero. La selección y
-la asignación ocurren en una sola transacción y la base impide que un puesto
+El operador solicita el siguiente turno elegible para su puesto; el orden lo
+decide atencion.motor según las reglas de cada cola. La selección y la
+asignación ocurren en una sola transacción y la base impide que un puesto
 tenga dos turnos en curso.
 """
 
@@ -14,17 +14,16 @@ from django.db import transaction
 from django.db.models import Count, Min, Q, QuerySet
 
 from accesos.puestos import puesto_en_uso
-from atencion import jornada
+from atencion import jornada, seleccion
 from atencion.models import Jornada
 from atencion.transiciones import EVENTO_DE, LLAMADAS, Accion, Aplicar, NoPermitida, resolver
-from auditoria.models import Evento, TipoEvento
-from configuracion.models import Servicio, Ventanilla
+from auditoria.models import Evento
+from configuracion.models import Cola, Servicio, Ventanilla
 from sala.avisos import avisar_cambio
 from turnos import reloj
 from turnos.models import EN_CURSO, EstadoTurno, Turno
 
-REGLA_ASIGNACION = "solicitud_cronologica"
-ORDEN_DE_COLA = ("emitido_en", "pk")
+SOLICITUD = "solicitud"
 
 
 class SinPuesto(Exception):
@@ -80,7 +79,7 @@ def elegibles(ventanilla: Ventanilla) -> QuerySet[Turno]:
         Q(ventanilla_fija__isnull=True) | Q(ventanilla_fija=ventanilla),
         estado=EstadoTurno.PENDIENTE,
         servicio__in=ventanilla.servicios.all(),
-    ).order_by(*ORDEN_DE_COLA)
+    )
 
 
 def panel(usuario: User) -> Panel:
@@ -88,7 +87,6 @@ def panel(usuario: User) -> Panel:
     pendientes: dict[int, tuple[int, datetime]] = {
         fila["servicio"]: (fila["pendientes"], fila["espera_desde"])
         for fila in elegibles(ventanilla)
-        .order_by()
         .values("servicio")
         .annotate(pendientes=Count("pk"), espera_desde=Min("emitido_en"))
     }
@@ -107,25 +105,19 @@ def solicitar_siguiente(usuario: User) -> Turno | None:
     if jornada.activa() is None:
         raise SinJornada
     with transaction.atomic():
+        reglas = seleccion.bloquear_colas(
+            Cola.objects.filter(servicios__ventanillas=ventanilla).values_list("pk", flat=True)
+        )
         # Un solo escritor por puesto: una solicitud repetida espera y recupera la primera.
         Ventanilla.objects.select_for_update().filter(pk=ventanilla.pk).first()
         actual = en_curso(ventanilla)
         if actual:
             return actual
-        # skip_locked: otro puesto que está tomando un turno no bloquea al resto.
-        turno = elegibles(ventanilla).select_for_update(skip_locked=True).first()
-        if turno is None:
+        tomado = seleccion.tomar(elegibles(ventanilla), reglas)
+        if tomado is None:
             return None
-        turno.estado, turno.ventanilla = EstadoTurno.ASIGNADO, ventanilla
-        turno.save(update_fields=["estado", "ventanilla"])
-        avisar_cambio([turno.cola_id])
-        Evento.registrar(
-            TipoEvento.ASIGNACION,
-            momento=reloj.ahora(),
-            usuario=usuario,
-            turno=turno,
-            detalle={"ventanilla": ventanilla.pk, "regla": REGLA_ASIGNACION},
-        )
+        turno, eleccion = tomado
+        seleccion.asignar(turno, ventanilla, eleccion, SOLICITUD, usuario)
     return turno
 
 

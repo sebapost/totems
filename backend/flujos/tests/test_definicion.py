@@ -83,6 +83,15 @@ class TestLectura:
         datos = con(lambda d: d.pop("inactividad_segundos"))
         assert leer_definicion(datos).inactividad_segundos == 60
 
+    def test_un_boton_final_puede_emitir_turnos_preferenciales(self) -> None:
+        definicion = leer_definicion(
+            con(lambda d: pantalla(d, "inicio")["botones"][1]["emitir"].update(preferencial=True))
+        )
+        farmacia = definicion.pantallas["inicio"].botones[1].accion
+        assert farmacia == Emitir("B", None, preferencial=True)
+        muestras = leer_definicion(flujo_valido()).pantallas["inicio"].botones[1].accion
+        assert muestras == Emitir("B", None, preferencial=False)
+
     def test_campo_opcional_por_omision(self) -> None:
         datos = con(lambda d: pantalla(d, "rut")["campos"][0].pop("obligatorio"))
         assert leer_definicion(datos).pantallas["rut"].campos[0].obligatorio is False
@@ -112,6 +121,10 @@ class TestLectura:
             (lambda d: pantalla(d, "rut")["campos"][0].update(tipo="email"), "rut"),
             (lambda d: pantalla(d, "rut")["campos"][0].update(obligatorio="sí"), "rut"),
             (lambda d: pantalla(d, "inicio")["botones"][1]["emitir"].pop("servicio"), "farmacia"),
+            (
+                lambda d: pantalla(d, "inicio")["botones"][1]["emitir"].update(preferencial="sí"),
+                "farmacia",
+            ),
         ],
     )
     def test_estructura_invalida_identifica_el_paso(self, cambio: Any, mensaje: str) -> None:

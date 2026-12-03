@@ -89,6 +89,7 @@ def _registrar(
         servicio=servicio,
         cola=servicio.cola,
         ventanilla_fija=ventanilla,
+        preferencial=emitir.preferencial,
         emitido_en=ahora,
         dia=dia,
         numero=numero,

@@ -11,7 +11,7 @@ export interface Boton {
   id: string;
   texto: string;
   ir_a?: string;
-  emitir?: { servicio: string; ventanilla?: string | null };
+  emitir?: { servicio: string; ventanilla?: string | null; preferencial?: boolean };
 }
 
 export interface Pantalla {

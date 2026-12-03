@@ -2,17 +2,36 @@
 
 from datetime import time
 
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
 PATRON_PREFIJO = r"^[A-Z]{1,3}$"
 
 
+class OrdenCola(models.TextChoices):
+    EMISION = "emision", "Orden de emisión"
+    ALTERNANCIA = "alternancia", "Alternancia ponderada entre sus servicios"
+
+
 class Cola(models.Model):
+    """Reglas de orden en atencion.motor; se documentan en docs/glosario.md."""
+
     nombre = models.CharField(max_length=80, unique=True)
+    orden = models.CharField(max_length=12, choices=OrdenCola.choices, default=OrdenCola.EMISION)
+    regla_preferencial = models.BooleanField(
+        default=False, help_text="Los turnos preferenciales se atienden antes que los ordinarios."
+    )
+    posicion_ciclo = models.PositiveIntegerField(
+        default=0, editable=False, help_text="Lugar del ciclo de alternancia que sigue."
+    )
 
     class Meta:
         ordering = ["nombre"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(orden__in=OrdenCola.values), name="cola_orden_valido"
+            )
+        ]
 
     def __str__(self) -> str:
         return self.nombre
@@ -33,10 +52,18 @@ class Servicio(models.Model):
     )
     hora_apertura = models.TimeField()
     hora_cierre = models.TimeField()
+    peso = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Veces que aparece en el ciclo de alternancia de su cola.",
+    )
 
     class Meta:
         ordering = ["prefijo"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(peso__range=(1, 10)), name="servicio_peso_entre_1_y_10"
+            ),
             models.CheckConstraint(
                 condition=models.Q(prefijo__regex=PATRON_PREFIJO),
                 name="servicio_prefijo_mayusculas",

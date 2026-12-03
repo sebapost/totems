@@ -14,14 +14,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accesos.models import Rol
-from accesos.puestos import (
-    PuestoNoAutorizado,
-    PuestoOcupado,
-    dejar_puesto,
-    elegir_puesto,
-    puesto_en_uso,
-)
+from accesos.puestos import PuestoNoAutorizado, PuestoOcupado, puesto_en_uso
 from accesos.roles import roles_de, tiene_rol
+from atencion import puesto
 from configuracion.models import Servicio, Ventanilla
 
 
@@ -39,6 +34,11 @@ class CredencialesIncorrectas(APIException):
 class PuestoEnUsoPorOtro(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "Otro operador está usando ese puesto."
+
+
+class ConTurnoEnCurso(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Termine o devuelva el turno en curso antes de dejar el puesto."
 
 
 class EsOperador(BasePermission):
@@ -99,10 +99,11 @@ class ServicioResumenSerializer(serializers.ModelSerializer[Servicio]):
 
 class PuestoSerializer(serializers.ModelSerializer[Ventanilla]):
     servicios = ServicioResumenSerializer(many=True)
+    pausado = serializers.BooleanField(source="pausada", read_only=True)
 
     class Meta:
         model = Ventanilla
-        fields = ["id", "nombre", "rotulo_publico", "servicios"]
+        fields = ["id", "nombre", "rotulo_publico", "servicios", "pausado"]
 
 
 class PuestoAutorizadoSerializer(PuestoSerializer):
@@ -146,13 +147,18 @@ class PuestoEnUsoView(APIView):
         datos = EleccionSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         try:
-            ventanilla = elegir_puesto(usuario_de(request), datos.validated_data["ventanilla"])
+            ventanilla = puesto.abrir(usuario_de(request), datos.validated_data["ventanilla"])
         except PuestoNoAutorizado as error:
             raise PermissionDenied("No está autorizado para ese puesto.") from error
         except PuestoOcupado as error:
             raise PuestoEnUsoPorOtro from error
+        except puesto.ConTurnoEnCurso as error:
+            raise ConTurnoEnCurso from error
         return Response(PuestoSerializer(ventanilla).data)
 
     def delete(self, request: Request) -> Response:
-        dejar_puesto(usuario_de(request))
+        try:
+            puesto.cerrar(usuario_de(request))
+        except puesto.ConTurnoEnCurso as error:
+            raise ConTurnoEnCurso from error
         return Response(status=status.HTTP_204_NO_CONTENT)

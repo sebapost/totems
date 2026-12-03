@@ -73,6 +73,7 @@ class TestPuestosAutorizados:
                 "servicios": [
                     {"id": escenario.servicio_a.pk, "prefijo": "A", "nombre_publico": "Servicio A"}
                 ],
+                "pausado": False,
                 "en_uso": False,
             }
         ]

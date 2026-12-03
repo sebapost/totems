@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accesos.api import EsOperador, PuestoSerializer, usuario_de
-from atencion import jornada, operacion
+from atencion import jornada, operacion, puesto
 from atencion.models import Jornada
 from atencion.operacion import Panel, ResumenServicio
 from atencion.transiciones import Accion
@@ -75,6 +75,8 @@ def _traducir(error: Exception) -> APIException:
             return Conflicto("Elija un puesto antes de atender.")
         case operacion.SinJornada():
             return Conflicto("No hay una jornada abierta.")
+        case operacion.PuestoPausado():
+            return Conflicto("Su puesto está en pausa.")
         case operacion.TurnoAjeno():
             return NotFound("El turno no está asignado a su puesto.")
         case _:
@@ -84,6 +86,7 @@ def _traducir(error: Exception) -> APIException:
 _ERRORES = (
     operacion.SinPuesto,
     operacion.SinJornada,
+    operacion.PuestoPausado,
     operacion.TurnoAjeno,
     operacion.TransicionInvalida,
 )
@@ -124,6 +127,26 @@ class AccionView(APIView):
         datos.is_valid(raise_exception=True)
         try:
             operacion.actuar(usuario_de(request), datos.validated_data["turno"], Accion(accion))
+            return _panel(request)
+        except _ERRORES as error:
+            raise _traducir(error) from error
+
+
+class PausaView(APIView):
+    """POST pausa el puesto en uso; DELETE lo reanuda. Responden el panel actualizado."""
+
+    permission_classes = [EsOperador]
+
+    def post(self, request: Request) -> Response:
+        try:
+            puesto.pausar(usuario_de(request))
+            return _panel(request)
+        except _ERRORES as error:
+            raise _traducir(error) from error
+
+    def delete(self, request: Request) -> Response:
+        try:
+            puesto.reanudar(usuario_de(request))
             return _panel(request)
         except _ERRORES as error:
             raise _traducir(error) from error

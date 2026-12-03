@@ -34,6 +34,10 @@ class SinJornada(Exception):
     pass
 
 
+class PuestoPausado(Exception):
+    pass
+
+
 class TurnoAjeno(Exception):
     pass
 
@@ -102,6 +106,8 @@ def panel(usuario: User) -> Panel:
 def solicitar_siguiente(usuario: User) -> Turno | None:
     """Asigna al puesto el siguiente turno elegible. Si ya tiene uno en curso, lo devuelve."""
     ventanilla = _puesto(usuario)
+    if ventanilla.pausada:
+        raise PuestoPausado
     if jornada.activa() is None:
         raise SinJornada
     with transaction.atomic():

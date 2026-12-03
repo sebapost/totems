@@ -35,6 +35,6 @@ class ServicioAdmin(admin.ModelAdmin[Servicio]):
 
 @admin.register(Ventanilla)
 class VentanillaAdmin(admin.ModelAdmin[Ventanilla]):
-    list_display = ["nombre", "rotulo_publico"]
+    list_display = ["nombre", "rotulo_publico", "pausada"]
     search_fields = ["nombre", "rotulo_publico"]
     filter_horizontal = ["servicios"]

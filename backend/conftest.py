@@ -184,7 +184,9 @@ class Operador:
     """Operador con sesión y puesto en uso, como en la SPA de ventanilla."""
 
     def __init__(self, crear_usuario: CrearUsuario, nombre: str, puesto: Ventanilla) -> None:
-        self.cliente = sesion(crear_usuario(nombre, Rol.OPERADOR, (puesto,)))
+        self.usuario = crear_usuario(nombre, Rol.OPERADOR, (puesto,))
+        self.puesto = puesto
+        self.cliente = sesion(self.usuario)
         assert (
             self.cliente.put("/api/operador/puesto/", {"ventanilla": puesto.pk}).status_code == 200
         )

@@ -85,6 +85,9 @@ class Ventanilla(models.Model):
     nombre = models.CharField(max_length=40, unique=True)
     rotulo_publico = models.CharField(max_length=40)
     servicios = models.ManyToManyField(Servicio, related_name="ventanillas", blank=True)
+    pausada = models.BooleanField(
+        default=False, editable=False, help_text="En pausa no recibe nuevas asignaciones."
+    )
 
     class Meta:
         ordering = ["nombre"]

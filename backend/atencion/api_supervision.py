@@ -1,5 +1,6 @@
 """API del supervisor: vista general (TD-26)."""
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -120,10 +121,41 @@ def _vista() -> Response:
     return Response(VistaSerializer(supervision.vista()).data)
 
 
-class ReasignacionSerializer(serializers.Serializer[None]):
+class CancelacionSerializer(serializers.Serializer[None]):
+    motivo = serializers.CharField(max_length=200, allow_blank=True)
+
+
+class ReasignacionSerializer(CancelacionSerializer):
     desde = serializers.IntegerField()
     hacia = serializers.IntegerField()
-    motivo = serializers.CharField(max_length=200, allow_blank=True)
+
+
+def _con_motivo(
+    request: Request, serializador: type[CancelacionSerializer], falta: str
+) -> tuple[dict[str, Any], str]:
+    """Valida el cuerpo y exige un motivo no vacío."""
+    datos = serializador(data=request.data)
+    datos.is_valid(raise_exception=True)
+    motivo = datos.validated_data["motivo"].strip()
+    if not motivo:
+        raise ValidationError({"motivo": falta})
+    return datos.validated_data, motivo
+
+
+def _resolver(operacion: Callable[[], object]) -> Response:
+    """Ejecuta la operación sobre un turno y responde la vista actualizada."""
+    try:
+        operacion()
+    except Turno.DoesNotExist as error:
+        raise NotFound("El turno no existe.") from error
+    except supervision.TurnoCambio as error:
+        raise Conflicto(TURNO_CAMBIO) from error
+    except supervision.DestinoInelegible as error:
+        raise Conflicto(
+            f"{error.ventanilla.nombre} no puede recibir el turno: debe atender el servicio, "
+            "estar abierta, sin pausa y libre."
+        ) from error
+    return _vista()
 
 
 class ReasignacionView(APIView):
@@ -132,51 +164,24 @@ class ReasignacionView(APIView):
     permission_classes = [EsSupervisor]
 
     def post(self, request: Request, turno: int) -> Response:
-        datos = ReasignacionSerializer(data=request.data)
-        datos.is_valid(raise_exception=True)
-        motivo = datos.validated_data["motivo"].strip()
-        if not motivo:
-            raise ValidationError({"motivo": "Indique el motivo de la reasignación."})
-        try:
-            supervision.reasignar(
-                usuario_de(request),
-                turno,
-                datos.validated_data["desde"],
-                datos.validated_data["hacia"],
-                motivo,
-            )
-        except Turno.DoesNotExist as error:
-            raise NotFound("El turno no existe.") from error
-        except supervision.TurnoCambio as error:
-            raise Conflicto(TURNO_CAMBIO) from error
-        except supervision.DestinoInelegible as error:
-            raise Conflicto(
-                f"{error.ventanilla.nombre} no puede recibir el turno: debe atender el servicio, "
-                "estar abierta, sin pausa y libre."
-            ) from error
-        return _vista()
-
-
-class CancelacionSerializer(serializers.Serializer[None]):
-    motivo = serializers.CharField(max_length=200, allow_blank=True)
+        datos, motivo = _con_motivo(
+            request, ReasignacionSerializer, "Indique el motivo de la reasignación."
+        )
+        usuario = usuario_de(request)
+        return _resolver(
+            lambda: supervision.reasignar(usuario, turno, datos["desde"], datos["hacia"], motivo)
+        )
 
 
 class CancelacionView(APIView):
     permission_classes = [EsSupervisor]
 
     def post(self, request: Request, turno: int) -> Response:
-        datos = CancelacionSerializer(data=request.data)
-        datos.is_valid(raise_exception=True)
-        motivo = datos.validated_data["motivo"].strip()
-        if not motivo:
-            raise ValidationError({"motivo": "Indique el motivo de la cancelación."})
-        try:
-            supervision.cancelar(usuario_de(request), turno, motivo)
-        except Turno.DoesNotExist as error:
-            raise NotFound("El turno no existe.") from error
-        except supervision.TurnoCambio as error:
-            raise Conflicto(TURNO_CAMBIO) from error
-        return _vista()
+        _, motivo = _con_motivo(
+            request, CancelacionSerializer, "Indique el motivo de la cancelación."
+        )
+        usuario = usuario_de(request)
+        return _resolver(lambda: supervision.cancelar(usuario, turno, motivo))
 
 
 def _segundos(duracion: timedelta | None) -> int | None:

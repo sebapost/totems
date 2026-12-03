@@ -144,6 +144,10 @@ class TestAsignacionManual:
         turno_en_cola(escenario.servicio_a, a_las(9, 0))
         turno_en_cola(escenario.servicio_a, a_las(8, 0), ventanilla_fija=escenario.v2)
         turno_en_cola(escenario.servicio_b, a_las(7, 0))
+        terminado = turno_en_cola(escenario.servicio_a, a_las(7, 30))
+        Turno.objects.filter(pk=terminado.pk).update(
+            estado=EstadoTurno.FINALIZADO, ventanilla=escenario.v2, llamado_en=a_las(7, 31)
+        )
 
         panel = op1.panel()
 

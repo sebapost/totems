@@ -1,11 +1,13 @@
 """TD-17: el admin registra cada cambio de configuración con valores guardables."""
 
+from datetime import datetime
+
 import pytest
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 
 from auditoria.models import Evento, TipoEvento
-from conftest import Escenario
+from conftest import SANTIAGO, Escenario, FijarHora
 
 pytestmark = pytest.mark.django_db
 
@@ -24,8 +26,9 @@ def ultimo_cambio() -> dict[str, object]:
 
 
 def test_un_servicio_registra_cola_y_horario_como_valores_simples(
-    escenario: Escenario, admin: APIClient
+    escenario: Escenario, admin: APIClient, hora: FijarHora
 ) -> None:
+    hora(5, 8, 45)
     servicio = escenario.servicio_a
     respuesta = admin.post(
         f"/admin/configuracion/servicio/{servicio.pk}/change/",
@@ -46,6 +49,8 @@ def test_un_servicio_registra_cola_y_horario_como_valores_simples(
         "id": servicio.pk,
         "cambios": {"cola": escenario.servicio_b.cola_id, "hora_apertura": "07:30:00"},
     }
+    momento = Evento.objects.get(tipo=TipoEvento.CAMBIO_CONFIGURACION).momento
+    assert momento == datetime(2026, 12, 5, 8, 45, tzinfo=SANTIAGO)
 
 
 def test_una_ventanilla_registra_sus_servicios_como_lista(

@@ -1,10 +1,12 @@
 """TD-25: pausa, reanudación y cierre del puesto, independientes de la jornada (CP-14)."""
 
+from datetime import datetime
+
 import pytest
 
 from atencion.models import Jornada
 from auditoria.models import Evento, TipoEvento
-from conftest import Escenario, Operador, a_las, turno_en_cola
+from conftest import SANTIAGO, Escenario, FijarHora, Operador, a_las, turno_en_cola
 from turnos.models import EstadoTurno, Turno
 
 pytestmark = pytest.mark.django_db
@@ -125,3 +127,11 @@ def test_cp14_pausar_y_cerrar_v1_no_afecta_a_v2_ni_a_la_jornada(
     assert op2.turno_siguiente() == "A001"
     assert Jornada.objects.filter(cerrada_en__isnull=True).count() == 1
     assert not Turno.objects.filter(ventanilla=escenario.v1).exists()
+
+
+def test_los_eventos_del_puesto_usan_la_hora_del_servidor(op1: Operador, hora: FijarHora) -> None:
+    hora(5, 11, 15)
+    pausar(op1)
+    assert Evento.objects.get(tipo=TipoEvento.PAUSA_PUESTO).momento == datetime(
+        2026, 12, 5, 11, 15, tzinfo=SANTIAGO
+    )

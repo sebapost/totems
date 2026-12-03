@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from django.contrib.auth.models import User
+from django.db.models import QuerySet
 
 from atencion import seleccion
 from atencion.models import Jornada
@@ -25,12 +26,15 @@ from turnos.models import EN_CURSO
 _NUNCA = datetime.min.replace(tzinfo=UTC)
 
 
-def puestos_libres(cola: Cola) -> list[PuestoLibre]:
-    ventanillas = (
-        Ventanilla.objects.filter(autorizaciones__en_uso=True, pausada=False, servicios__cola=cola)
-        .exclude(turnos_asignados__estado__in=EN_CURSO)
-        .distinct()
+def libres() -> QuerySet[Ventanilla]:
+    """Puestos en uso, sin pausa y sin turno en curso."""
+    return Ventanilla.objects.filter(autorizaciones__en_uso=True, pausada=False).exclude(
+        turnos_asignados__estado__in=EN_CURSO
     )
+
+
+def puestos_libres(cola: Cola) -> list[PuestoLibre]:
+    ventanillas = libres().filter(servicios__cola=cola).distinct()
     return [PuestoLibre(v.pk, v.nombre, v.libre_desde or _NUNCA) for v in ventanillas]
 
 

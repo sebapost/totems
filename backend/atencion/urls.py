@@ -9,4 +9,8 @@ urlpatterns = [
     path("operador/atencion/siguiente/", api.SiguienteView.as_view()),
     path("operador/atencion/<str:accion>/", api.AccionView.as_view()),
     path("supervision/", api_supervision.SupervisionView.as_view()),
+    path(
+        "supervision/turnos/<int:turno>/reasignacion/",
+        api_supervision.ReasignacionView.as_view(),
+    ),
 ]

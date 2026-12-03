@@ -3,15 +3,17 @@
 from typing import Any
 
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accesos.api import usuario_de
 from accesos.models import Rol
 from accesos.roles import tiene_rol
 from atencion import supervision
-from atencion.api import JornadaSerializer
+from atencion.api import Conflicto, JornadaSerializer
 from configuracion.models import Cola, Servicio, Ventanilla
 from turnos.models import Turno
 
@@ -51,8 +53,12 @@ class PuestoSupervisionSerializer(serializers.Serializer[supervision.Puesto]):
     nombre = serializers.CharField(source="ventanilla.nombre")
     rotulo = serializers.CharField(source="ventanilla.rotulo_publico")
     estado = serializers.CharField()
+    servicios = serializers.SerializerMethodField()
     operador = serializers.CharField(allow_null=True)
     turno = TurnoDePuestoSerializer(allow_null=True)
+
+    def get_servicios(self, puesto: supervision.Puesto) -> list[str]:
+        return [s.prefijo for s in puesto.ventanilla.servicios.all()]
 
 
 class VentanillaBreveSerializer(serializers.ModelSerializer[Ventanilla]):
@@ -103,4 +109,45 @@ class SupervisionView(APIView):
     permission_classes = [EsSupervisor]
 
     def get(self, request: Request) -> Response:
-        return Response(VistaSerializer(supervision.vista()).data)
+        return _vista()
+
+
+def _vista() -> Response:
+    return Response(VistaSerializer(supervision.vista()).data)
+
+
+class ReasignacionSerializer(serializers.Serializer[None]):
+    desde = serializers.IntegerField()
+    hacia = serializers.IntegerField()
+    motivo = serializers.CharField(max_length=200, allow_blank=True)
+
+
+class ReasignacionView(APIView):
+    """Responde la vista actualizada, como la ventanilla responde su panel."""
+
+    permission_classes = [EsSupervisor]
+
+    def post(self, request: Request, turno: int) -> Response:
+        datos = ReasignacionSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        motivo = datos.validated_data["motivo"].strip()
+        if not motivo:
+            raise ValidationError({"motivo": "Indique el motivo de la reasignación."})
+        try:
+            supervision.reasignar(
+                usuario_de(request),
+                turno,
+                datos.validated_data["desde"],
+                datos.validated_data["hacia"],
+                motivo,
+            )
+        except Turno.DoesNotExist as error:
+            raise NotFound("El turno no existe.") from error
+        except supervision.TurnoCambio as error:
+            raise Conflicto("El turno cambió de estado o de puesto. Actualice la vista.") from error
+        except supervision.DestinoInelegible as error:
+            raise Conflicto(
+                f"{error.ventanilla.nombre} no puede recibir el turno: debe atender el servicio, "
+                "estar abierta, sin pausa y libre."
+            ) from error
+        return _vista()

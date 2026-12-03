@@ -107,6 +107,7 @@ class TestVista:
             "nombre": "V1",
             "rotulo": "Ventanilla 1",
             "estado": "atendiendo",
+            "servicios": ["A"],
             "operador": "op1",
             "turno": {"id": a001.pk, "codigo": "A001", "estado": "asignado"},
         }
@@ -117,6 +118,7 @@ class TestVista:
             "nombre": "V3",
             "rotulo": "Ventanilla 3",
             "estado": "cerrado",
+            "servicios": ["B"],
             "operador": None,
             "turno": None,
         }

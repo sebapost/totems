@@ -6,7 +6,7 @@ pantallas de sala y ventanillas. La especificación completa está en
 dominio en [docs/glosario.md](docs/glosario.md).
 
 ```text
-backend/       Django 5.2 LTS + DRF: configuracion, accesos, dispositivos (y los módulos que vienen)
+backend/       Django 5.2 LTS + DRF: configuracion, accesos, dispositivos, flujos, turnos, atencion, sala, auditoria, respaldo
 frontend/      SPA de tótem, pantalla y ventanilla (React + Vite, desde S2)
 tests/e2e/     Recorridos entre aplicaciones con Playwright (desde S2)
 deploy/        compose.yaml (PostgreSQL, Redis, Caddy) y Caddyfile
@@ -114,6 +114,11 @@ Cada pantalla muestra las colas de su **vista de sala** (admin → *Pantallas de
 con la cantidad de próximos turnos y de llamados recientes. Se actualiza por WebSocket
 (`/ws/pantalla/`) y, si pierde la conexión, avisa que la información puede estar
 desactualizada, se reconecta sola y vuelve a pedir el estado completo.
+
+Un **supervisor** (`supervisor1` en la demo) que entra a la SPA de ventanilla ve la
+supervisión: colas y esperas, estado de cada puesto, turnos activos (con
+reasignación y cancelación, ambas con motivo), estado de conexión de tótems y
+pantallas, cierre de la jornada e indicadores por jornada y servicio.
 
 Circuito de la demo: `operador1` (que tiene el permiso `abrir_jornada`) entra a la
 ventanilla, elige V1 y abre la jornada; emite un turno en el tótem, lo solicita, lo

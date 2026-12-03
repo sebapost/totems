@@ -66,6 +66,10 @@ class TestVista:
     ) -> None:
         turno_en_cola(escenario.servicio_a, a_las(9, 0))
         turno_en_cola(escenario.servicio_a, a_las(9, 30))
+        # Uno ya resuelto, más antiguo: no cuenta como pendiente ni como espera.
+        resuelto = turno_en_cola(escenario.servicio_a, a_las(8, 0))
+        resuelto.estado = "cancelado"
+        resuelto.save()
 
         datos = vista(supervisor)
 
@@ -94,11 +98,18 @@ class TestVista:
         ]
 
     def test_puestos_con_estado_operador_y_turno(
-        self, escenario: Escenario, supervisor: APIClient, op1: Operador, op2: Operador
+        self,
+        escenario: Escenario,
+        supervisor: APIClient,
+        op1: Operador,
+        op2: Operador,
+        crear_usuario: CrearUsuario,
     ) -> None:
         a001 = turno_en_cola(escenario.servicio_a, a_las(9, 0))
         op1.siguiente()
         op2.cliente.post("/api/operador/puesto/pausa/")
+        # Autorizado en V3 pero sin usarlo: V3 sigue cerrado y sin operador.
+        crear_usuario("aaa", Rol.OPERADOR, puestos=(escenario.v3,))
 
         puestos = {p["nombre"]: p for p in vista(supervisor)["puestos"]}
 
@@ -190,3 +201,12 @@ class TestVista:
         op1.siguiente()
         with django_assert_max_num_queries(12):
             vista(supervisor)
+
+
+@pytest.mark.django_db
+def test_turnos_emitidos_a_la_misma_hora_en_orden_de_registro(
+    escenario: Escenario, supervisor: APIClient
+) -> None:
+    primero = turno_en_cola(escenario.servicio_b, a_las(9, 0))
+    segundo = turno_en_cola(escenario.servicio_a, a_las(9, 0))
+    assert [t["id"] for t in vista(supervisor)["turnos"]] == [primero.pk, segundo.pk]

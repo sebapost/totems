@@ -13,7 +13,8 @@ from atencion import cierre, jornada
 from atencion.models import Jornada
 from auditoria.models import Evento, TipoEvento
 from configuracion.models import Servicio
-from conftest import CrearUsuario, Escenario, Operador, a_las, sesion, turno_en_cola
+from conftest import CrearUsuario, Escenario, FijarHora, Operador, a_las, sesion, turno_en_cola
+from turnos import reloj
 from turnos.models import EstadoTurno, Turno
 
 pytestmark = pytest.mark.django_db
@@ -72,6 +73,7 @@ class TestCP17:
         assert jornada.activa() is None
         evento = Evento.objects.get(tipo=TipoEvento.CIERRE_JORNADA)
         assert evento.detalle == {"jornada": id_jornada}
+        assert evento.momento == Jornada.objects.get(pk=id_jornada).cerrada_en
         assert evento.usuario is not None and evento.usuario.username == "sup"
 
 
@@ -151,7 +153,7 @@ def test_una_emision_en_curso_se_espera_y_su_turno_bloquea_el_cierre(
 
 class TestCancelacion:
     def test_un_turno_en_curso_se_cancela_y_libera_el_puesto(
-        self, escenario: Escenario, supervisor: APIClient, op1: Operador
+        self, escenario: Escenario, supervisor: APIClient, op1: Operador, hora: FijarHora
     ) -> None:
         turno = turno_en_cola(escenario.servicio_a, a_las(9, 0))
         op1.siguiente()
@@ -164,6 +166,7 @@ class TestCancelacion:
         evento = Evento.objects.get(tipo=TipoEvento.CANCELACION)
         assert evento.turno == turno
         assert evento.detalle == {"motivo": "Paciente se retiró", "ventanilla": escenario.v1.pk}
+        assert evento.momento == reloj.ahora()
         assert op1.panel()["turno"] is None
         puestos = {p["nombre"]: p["estado"] for p in respuesta.json()["puestos"]}
         assert puestos["V1"] == "libre"
@@ -208,3 +211,18 @@ class TestCancelacion:
             "/api/supervision/turnos/999/cancelacion/", {"motivo": "x"}, format="json"
         )
         assert respuesta.status_code == 404
+        assert respuesta.json() == {"detail": "El turno no existe."}
+
+    def test_el_puesto_liberado_recibe_el_siguiente_a_nombre_del_supervisor(
+        self, escenario: Escenario, supervisor: APIClient, op1: Operador
+    ) -> None:
+        escenario.servicio_a.cola.asignacion = "automatica"
+        escenario.servicio_a.cola.save()
+        turno = turno_en_cola(escenario.servicio_a, a_las(9, 0))
+        op1.siguiente()
+        siguiente = turno_en_cola(escenario.servicio_a, a_las(9, 5))
+
+        cancelar(supervisor, turno)
+
+        asignacion = Evento.objects.get(tipo=TipoEvento.ASIGNACION, turno=siguiente)
+        assert asignacion.usuario is not None and asignacion.usuario.username == "sup"

@@ -152,3 +152,47 @@ def test_la_clave_viaja_por_el_entorno_y_no_en_los_argumentos() -> None:
         "--file=/tmp/x.dump",
         "turnos",
     ]
+
+
+@pytest.mark.django_db
+class TestOpcionesDelRespaldo:
+    def test_crea_directorios_anidados_y_conservar_uno_vale(self, tmp_path: Path) -> None:
+        destino = tmp_path / "a" / "b"
+        archivo = respaldar(destino, "--conservar", "1")
+        assert list(destino.iterdir()) == [archivo]
+
+    def test_si_pg_dump_falla_sin_escribir_igual_informa_el_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(postgres, "PG_DUMP", "false")
+        with pytest.raises(CommandError, match="falló"):
+            respaldar(tmp_path)
+
+    def test_el_directorio_es_obligatorio(self) -> None:
+        with pytest.raises(CommandError, match="--directorio"):
+            call_command("respaldar")
+
+
+def test_la_base_de_destino_es_obligatoria(tmp_path: Path) -> None:
+    with pytest.raises(CommandError, match="--base"):
+        call_command("restaurar", str(tmp_path / "x.dump"))
+
+
+def test_el_rechazo_sobre_la_base_en_uso_explica_que_hacer(tmp_path: Path) -> None:
+    archivo = tmp_path / "turnos.dump"
+    archivo.write_bytes(b"x")
+    base = str(connection.settings_dict["NAME"])
+    with pytest.raises(CommandError) as error:
+        call_command("restaurar", str(archivo), "--base", base)
+    assert str(error.value) == (
+        f"{base} es la base en uso. Restaure en otra base o, con el servidor "
+        "detenido, use --sobre-la-base-en-uso."
+    )
+
+
+def test_la_opcion_de_reemplazo_es_un_interruptor(tmp_path: Path, base_restaurada: str) -> None:
+    archivo = tmp_path / "turnos.dump"
+    archivo.write_bytes(b"no es un respaldo")
+    # Si la opción esperara un valor, argparse fallaría antes de pg_restore.
+    with pytest.raises(CommandError, match="pg_restore falló"):
+        call_command("restaurar", str(archivo), "--base", base_restaurada, "--sobre-la-base-en-uso")

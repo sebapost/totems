@@ -181,6 +181,14 @@ class TestConsulta:
         assert [(f["servicio"], f["emitidos"]) for f in de_la_primera] == [("A", 1), ("B", 1)]
         assert [(f["servicio"], f["emitidos"]) for f in de_la_segunda] == [("A", 2)]
 
+        # Cerrada la segunda, queda acotada por ambos cierres.
+        escenario.servicio_a.turnos.update(estado=EstadoTurno.CANCELADO)
+        hora(2, 16, 0)
+        cierre.cerrar(sup, segunda.pk)
+        turno_en_cola(escenario.servicio_a, a_las(17, 0))  # para la siguiente
+        de_la_segunda = consultar(cliente, segunda.pk)["servicios"]
+        assert [(f["servicio"], f["emitidos"]) for f in de_la_segunda] == [("A", 2)]
+
     def test_solo_el_supervisor_consulta(self, escenario: Escenario, op1: Operador) -> None:
         activa = jornada.activa()
         assert activa is not None
@@ -188,7 +196,23 @@ class TestConsulta:
         assert respuesta.status_code == 403
 
     def test_una_jornada_inexistente(self, escenario: Escenario, supervisor: APIClient) -> None:
-        assert supervisor.get("/api/jornada/999/indicadores/").status_code == 404
+        respuesta = supervisor.get("/api/jornada/999/indicadores/")
+        assert respuesta.status_code == 404
+        assert respuesta.json() == {"detail": "La jornada no existe."}
+
+    def test_la_lista_muestra_las_30_mas_recientes(
+        self, escenario: Escenario, supervisor: APIClient
+    ) -> None:
+        from atencion.models import Jornada
+
+        sup = User.objects.get(username="sup")
+        Jornada.objects.bulk_create(
+            Jornada(
+                dia="2026-11-01", abierta_en=a_las(8, 0), abierta_por=sup, cerrada_en=a_las(9, 0)
+            )
+            for _ in range(30)
+        )
+        assert len(supervisor.get("/api/jornadas/").json()) == 30
 
     def test_lista_de_jornadas_recientes(
         self, escenario: Escenario, supervisor: APIClient, hora: FijarHora

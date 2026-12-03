@@ -8,7 +8,8 @@ from rest_framework.test import APIClient
 
 from atencion import supervision
 from auditoria.models import Evento, TipoEvento
-from conftest import CrearUsuario, Escenario, Operador, a_las, sesion, turno_en_cola
+from conftest import CrearUsuario, Escenario, FijarHora, Operador, a_las, sesion, turno_en_cola
+from turnos import reloj
 from turnos.models import EstadoTurno, Turno
 
 pytestmark = pytest.mark.django_db
@@ -45,6 +46,7 @@ class TestCP16:
         supervisor: APIClient,
         a001_en_v1: Turno,
         op2: Operador,
+        hora: FijarHora,
     ) -> None:
         respuesta = reasignar(supervisor, a001_en_v1, escenario.v1.pk, escenario.v2.pk)
 
@@ -55,6 +57,7 @@ class TestCP16:
         assert (a001_en_v1.estado, a001_en_v1.llamado_en) == (EstadoTurno.ASIGNADO, None)
         evento = Evento.objects.get(tipo=TipoEvento.REASIGNACION)
         assert evento.turno == a001_en_v1
+        assert evento.momento == reloj.ahora()
         assert evento.usuario is not None and evento.usuario.username == "sup"
         assert evento.detalle == {
             "desde": escenario.v1.pk,
@@ -171,6 +174,36 @@ class TestValidaciones:
             format="json",
         )
         assert respuesta.status_code == 404
+        assert respuesta.json() == {"detail": "El turno no existe."}
+
+    def test_un_cuerpo_invalido_se_rechaza(
+        self, escenario: Escenario, supervisor: APIClient, a001_en_v1: Turno
+    ) -> None:
+        respuesta = supervisor.post(
+            f"/api/supervision/turnos/{a001_en_v1.pk}/reasignacion/",
+            {"desde": "V1", "hacia": escenario.v2.pk, "motivo": "x"},
+            format="json",
+        )
+        assert respuesta.status_code == 400
+        assert "desde" in respuesta.json()
+
+    def test_va_al_puesto_elegido_aunque_haya_otro_libre(
+        self,
+        escenario: Escenario,
+        supervisor: APIClient,
+        a001_en_v1: Turno,
+        op2: Operador,
+        crear_usuario: CrearUsuario,
+    ) -> None:
+        from configuracion.models import Ventanilla
+
+        v4 = Ventanilla.objects.create(nombre="V4", rotulo_publico="Ventanilla 4")
+        v4.servicios.add(escenario.servicio_a)
+        Operador(crear_usuario, "op4", v4)
+
+        assert reasignar(supervisor, a001_en_v1, escenario.v1.pk, v4.pk).status_code == 200
+        a001_en_v1.refresh_from_db()
+        assert a001_en_v1.ventanilla == v4
 
     def test_solo_el_supervisor_reasigna(
         self, escenario: Escenario, a001_en_v1: Turno, op1: Operador, op2: Operador

@@ -29,7 +29,7 @@ def foto_del_estado() -> str:
     campos_equipo = [
         f.name for f in Dispositivo._meta.concrete_fields if f.name != "ultima_comunicacion"
     ]
-    equipos = serializers.serialize("json", Dispositivo.objects.all(), fields=campos_equipo)
+    equipos = str(serializers.serialize("json", Dispositivo.objects.all(), fields=campos_equipo))
     return str(serializers.serialize("json", objetos)) + equipos
 
 

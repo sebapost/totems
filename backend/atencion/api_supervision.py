@@ -1,5 +1,6 @@
 """API del supervisor: vista general (TD-26)."""
 
+from datetime import timedelta
 from typing import Any
 
 from rest_framework import serializers
@@ -12,8 +13,9 @@ from rest_framework.views import APIView
 from accesos.api import usuario_de
 from accesos.models import Rol
 from accesos.roles import tiene_rol
-from atencion import supervision
+from atencion import indicadores, supervision
 from atencion.api import Conflicto, JornadaSerializer
+from atencion.models import Jornada
 from configuracion.models import Cola, Servicio, Ventanilla
 from turnos.models import Turno
 
@@ -175,3 +177,44 @@ class CancelacionView(APIView):
         except supervision.TurnoCambio as error:
             raise Conflicto(TURNO_CAMBIO) from error
         return _vista()
+
+
+def _segundos(duracion: timedelta | None) -> int | None:
+    return None if duracion is None else round(duracion.total_seconds())
+
+
+class IndicadoresView(APIView):
+    """Conteos y tiempos (en segundos) por servicio de una jornada (TD-29)."""
+
+    permission_classes = [EsSupervisor]
+
+    def get(self, request: Request, pk: int) -> Response:
+        jornada = Jornada.objects.select_related("abierta_por").filter(pk=pk).first()
+        if jornada is None:
+            raise NotFound("La jornada no existe.")
+        nombres = dict(Servicio.objects.values_list("prefijo", "nombre_publico"))
+        filas = [
+            {
+                "servicio": fila.servicio,
+                "nombre": nombres[fila.servicio],
+                "emitidos": fila.emitidos,
+                "atendidos": fila.atendidos,
+                "ausentes": fila.ausentes,
+                "cancelados": fila.cancelados,
+                "hasta_llamado_s": _segundos(fila.hasta_llamado),
+                "hasta_inicio_s": _segundos(fila.hasta_inicio),
+                "atencion_s": _segundos(fila.atencion),
+            }
+            for fila in indicadores.de_la_jornada(jornada)
+        ]
+        return Response({"jornada": JornadaSerializer(jornada).data, "servicios": filas})
+
+
+class JornadasView(APIView):
+    """Las 30 jornadas más recientes, para consultar sus indicadores."""
+
+    permission_classes = [EsSupervisor]
+
+    def get(self, request: Request) -> Response:
+        recientes = Jornada.objects.select_related("abierta_por")[:30]
+        return Response(JornadaSerializer(recientes, many=True).data)

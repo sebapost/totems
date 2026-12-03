@@ -6,6 +6,7 @@ valores por omisión que coinciden con deploy/compose.yaml para desarrollo.
 
 import os
 from pathlib import Path
+from typing import Any
 
 import django_stubs_ext
 
@@ -87,10 +88,20 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # Avisos en vivo a las pantallas. El estado vive en PostgreSQL; Redis solo reparte avisos.
-CHANNEL_LAYERS = {
+CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [_env("TURNOS_REDIS_URL", "redis://127.0.0.1:6379/0")]},
+        "CONFIG": {
+            "hosts": [
+                {
+                    "address": _env("TURNOS_REDIS_URL", "redis://127.0.0.1:6379/0"),
+                    # channels_redis espera mensajes bloqueando 5 s (brpop_timeout) y
+                    # redis-py 8 corta la lectura a los 5 s por omisión: el consumidor
+                    # caía y las pantallas se desconectaban cada 5 s.
+                    "socket_timeout": 15,
+                }
+            ]
+        },
     }
 }
 

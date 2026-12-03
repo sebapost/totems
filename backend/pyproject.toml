@@ -58,6 +58,11 @@ exclude = ["migrations/", "mutants/", "staticfiles/"]
 module = ["*.tests.*", "*.migrations.*"]
 disallow_untyped_defs = false
 
+# channels_redis no publica tipos ni existe un paquete de stubs.
+[[tool.mypy.overrides]]
+module = ["channels_redis.*"]
+ignore_missing_imports = true
+
 [tool.django-stubs]
 django_settings_module = "config.settings"
 

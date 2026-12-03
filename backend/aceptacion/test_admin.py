@@ -69,3 +69,16 @@ def test_las_versiones_publicadas_no_se_crean_a_mano(admin: APIClient) -> None:
     flujo = Flujo.objects.create(nombre="Hall")
     peticion = admin.get(f"/admin/flujos/flujo/{flujo.pk}/change/").wsgi_request
     assert not inline.has_add_permission(peticion, flujo)
+
+
+def test_el_listado_de_equipos_muestra_su_conexion(admin: APIClient) -> None:
+    from conftest import equipo
+
+    _, token = Dispositivo.registrar("Tótem hall", TipoDispositivo.TOTEM)
+    Dispositivo.registrar("Pantalla sala 1", TipoDispositivo.PANTALLA)
+    equipo(token).get("/api/dispositivos/yo/")
+
+    contenido = admin.get("/admin/dispositivos/dispositivo/").content.decode()
+
+    assert contenido.count("En línea") == 1
+    assert contenido.count("Nunca se ha conectado") == 1

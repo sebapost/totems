@@ -4,6 +4,10 @@ import hashlib
 import secrets
 
 from django.db import models
+from django.db.models import Q
+
+from dispositivos.conexion import RESOLUCION
+from turnos import reloj
 
 
 class TipoDispositivo(models.TextChoices):
@@ -30,6 +34,9 @@ class Dispositivo(models.Model):
         help_text="Solo tótems. Varios tótems pueden compartir un flujo.",
     )
     registrado_en = models.DateTimeField(auto_now_add=True)
+    ultima_comunicacion = models.DateTimeField(
+        null=True, blank=True, editable=False, help_text="Última solicitud o conexión del equipo."
+    )
 
     class Meta:
         ordering = ["nombre"]
@@ -54,4 +61,12 @@ class Dispositivo(models.Model):
 
     @classmethod
     def autenticar(cls, token: str) -> "Dispositivo | None":
-        return cls.objects.filter(huella_token=_huella(token), activo=True).first()
+        """Identifica al equipo activo y registra que se comunicó (TD-32)."""
+        dispositivo = cls.objects.filter(huella_token=_huella(token), activo=True).first()
+        if dispositivo is not None:
+            ahora = reloj.ahora()
+            cls.objects.filter(
+                Q(ultima_comunicacion__isnull=True) | Q(ultima_comunicacion__lt=ahora - RESOLUCION),
+                pk=dispositivo.pk,
+            ).update(ultima_comunicacion=ahora)
+        return dispositivo

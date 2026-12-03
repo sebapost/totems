@@ -1,7 +1,8 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ConfiguracionEquipo } from "@turnos/shared/ConfiguracionEquipo";
 import { leerToken } from "@turnos/shared/equipo";
+import { iniciarLatido } from "@turnos/shared/latido";
 import { clienteTotem } from "./api";
 import { App } from "./App";
 import "./estilos.css";
@@ -22,6 +23,11 @@ function imprimir(): boolean {
   }
 }
 
+function Totem({ token }: { token: string }) {
+  useEffect(() => iniciarLatido(token), [token]);
+  return <App cliente={clienteTotem(token)} imprimir={imprimir} generarClave={() => crypto.randomUUID()} />;
+}
+
 function Raiz() {
   const [token, setToken] = useState(() => leerToken(CLAVE_TOKEN));
   if (!token)
@@ -30,7 +36,7 @@ function Raiz() {
         <ConfiguracionEquipo titulo="Configurar tótem" claveToken={CLAVE_TOKEN} alGuardar={setToken} />
       </main>
     );
-  return <App cliente={clienteTotem(token)} imprimir={imprimir} generarClave={() => crypto.randomUUID()} />;
+  return <Totem token={token} />;
 }
 
 const raiz = document.getElementById("raiz");

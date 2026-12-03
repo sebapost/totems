@@ -1,5 +1,6 @@
 import { ConfiguracionEquipo } from "@turnos/shared/ConfiguracionEquipo";
 import { leerToken } from "@turnos/shared/equipo";
+import { iniciarLatido } from "@turnos/shared/latido";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { obtenerEstado, SUBPROTOCOLO, urlAvisos } from "./api";
@@ -28,6 +29,7 @@ function Sala({ token }: { token: string }) {
       }),
     [token],
   );
+  useEffect(() => iniciarLatido(token), [token]);
   return <App estado={estado} />;
 }
 

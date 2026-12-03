@@ -186,3 +186,16 @@ def test_reconfigurar_una_pantalla_sin_redis_no_falla(
     with transaction.atomic():
         avisar_reconfiguracion(dispositivo.pk)
     assert "on_commit" in caplog.text
+
+
+def test_conectarse_registra_la_comunicacion_de_la_pantalla(escenario: Escenario) -> None:
+    dispositivo, token = pantalla("Sala A", escenario.servicio_a.cola_id)
+
+    async def guion() -> None:
+        ws = comunicador(SUBPROTOCOLO, token)
+        assert (await ws.connect())[0]
+        await ws.disconnect()
+
+    correr(guion)
+    dispositivo.refresh_from_db()
+    assert dispositivo.ultima_comunicacion is not None

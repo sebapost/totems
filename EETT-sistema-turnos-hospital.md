@@ -326,7 +326,7 @@ Usar datos sintéticos y una jornada de prueba. Salvo que un caso indique otro e
 | CP-18 | Extremo a extremo. PR-10, PR-13. | Configurar una pantalla para A y otra para B con distintos límites de historial. Desconectar la de A, emitir y llamar otro turno en A y reconectar. | Cada pantalla muestra solo sus colas y límites. La desconectada informa estado desactualizado y recupera automáticamente llamados, próximos e historial vigentes. |
 | CP-19 | Integración futura. PR-20. | Preparar fichas solo con RUT y turnos previos. Sincronizar casos con preferencia temporal vigente, vencida, de por vida activa y desconocida. Emitir nuevos turnos para esos RUT. | Se actualizan las fichas por RUT, se conservan los vínculos y se guardan los campos acordados. Solo las preferencias vigentes o activas elevan la prioridad. El valor desconocido permanece diferenciado. |
 
-## 17. Plan sugerido de sprints
+## 17. Plan de sprints
 
 Se proponen **seis sprints de dos semanas** para llegar a un piloto con el alcance inicial y **un sprint posterior** para integrar el maestro de pacientes. Las doce semanas iniciales son una referencia de planificación, sujeta a la capacidad del equipo y a la disponibilidad de equipos para pruebas. Durante cada sprint se ejecutarán los casos aplicables al alcance entregado. Cuando un caso cubra tareas de varios sprints, se completará al integrar esas tareas.
 

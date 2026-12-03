@@ -15,15 +15,22 @@ pytestmark = pytest.mark.django_db
 
 
 def foto_del_estado() -> str:
-    """Configuración y asignaciones completas, para comparar antes y después."""
+    """Configuración y asignaciones completas, para comparar antes y después.
+
+    Se omite la última comunicación de los equipos: un equipo rechazado igual
+    se comunicó, y eso es telemetría de supervisión (TD-32), no estado.
+    """
     objetos = [
         *Cola.objects.all(),
         *Servicio.objects.all(),
         *Ventanilla.objects.all(),
         *AutorizacionPuesto.objects.all(),
-        *Dispositivo.objects.all(),
     ]
-    return str(serializers.serialize("json", objetos))
+    campos_equipo = [
+        f.name for f in Dispositivo._meta.concrete_fields if f.name != "ultima_comunicacion"
+    ]
+    equipos = serializers.serialize("json", Dispositivo.objects.all(), fields=campos_equipo)
+    return str(serializers.serialize("json", objetos)) + equipos
 
 
 def test_cp01_operaciones_fuera_de_ambito_y_revocadas_se_rechazan(

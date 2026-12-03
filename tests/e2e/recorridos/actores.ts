@@ -32,6 +32,7 @@ interface Actores {
   totem: Page;
   pantalla: Page;
   operador: (usuario: string, puesto: string) => Promise<Page>;
+  supervisor: Page;
 }
 
 export const test = base.extend<Actores>({
@@ -63,6 +64,16 @@ export const test = base.extend<Actores>({
       return pagina;
     });
     for (const pagina of abiertas) await pagina.context().close();
+  },
+  supervisor: async ({ browser, tokens: _ }, usar) => {
+    const pagina = await (await browser.newContext()).newPage();
+    await pagina.goto(url("ventanilla"));
+    await pagina.getByLabel("Usuario").fill("supervisor1");
+    await pagina.getByLabel("Clave").fill(CLAVE_DEMO);
+    await pagina.getByRole("button", { name: "Ingresar" }).click();
+    await expect(pagina.getByRole("heading", { name: "Turnos activos" })).toBeVisible();
+    await usar(pagina);
+    await pagina.context().close();
   },
 });
 

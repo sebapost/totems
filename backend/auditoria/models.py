@@ -28,6 +28,8 @@ class TipoEvento(models.TextChoices):
     CIERRE_PUESTO = "cierre_puesto", "Cierre de puesto"
     CAMBIO_CONFIGURACION = "cambio_configuracion", "Cambio de configuración"
     REASIGNACION = "reasignacion", "Reasignación por supervisión"
+    CANCELACION = "cancelacion", "Cancelación por supervisión"
+    CIERRE_JORNADA = "cierre_jornada", "Cierre de jornada"
 
 
 class Evento(models.Model):

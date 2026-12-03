@@ -17,6 +17,8 @@ from atencion.api import Conflicto, JornadaSerializer
 from configuracion.models import Cola, Servicio, Ventanilla
 from turnos.models import Turno
 
+TURNO_CAMBIO = "El turno cambió de estado o de puesto. Actualice la vista."
+
 
 class EsSupervisor(BasePermission):
     def has_permission(self, request: Request, view: Any) -> bool:
@@ -144,10 +146,32 @@ class ReasignacionView(APIView):
         except Turno.DoesNotExist as error:
             raise NotFound("El turno no existe.") from error
         except supervision.TurnoCambio as error:
-            raise Conflicto("El turno cambió de estado o de puesto. Actualice la vista.") from error
+            raise Conflicto(TURNO_CAMBIO) from error
         except supervision.DestinoInelegible as error:
             raise Conflicto(
                 f"{error.ventanilla.nombre} no puede recibir el turno: debe atender el servicio, "
                 "estar abierta, sin pausa y libre."
             ) from error
+        return _vista()
+
+
+class CancelacionSerializer(serializers.Serializer[None]):
+    motivo = serializers.CharField(max_length=200, allow_blank=True)
+
+
+class CancelacionView(APIView):
+    permission_classes = [EsSupervisor]
+
+    def post(self, request: Request, turno: int) -> Response:
+        datos = CancelacionSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        motivo = datos.validated_data["motivo"].strip()
+        if not motivo:
+            raise ValidationError({"motivo": "Indique el motivo de la cancelación."})
+        try:
+            supervision.cancelar(usuario_de(request), turno, motivo)
+        except Turno.DoesNotExist as error:
+            raise NotFound("El turno no existe.") from error
+        except supervision.TurnoCambio as error:
+            raise Conflicto(TURNO_CAMBIO) from error
         return _vista()

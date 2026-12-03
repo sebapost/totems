@@ -1,4 +1,5 @@
-"""Supervisión (sección 6): vista general (TD-26) y reasignación (TD-27).
+"""Supervisión (sección 6): vista general (TD-26), reasignación (TD-27) y
+cancelación de turnos activos para cerrar la jornada (TD-28).
 
 Las consultas de la vista son fijas: no crecen con la cantidad de puestos o turnos.
 """
@@ -157,4 +158,40 @@ def reasignar(usuario: User, turno_id: int, desde_id: int, hacia_id: int, motivo
             detalle={"desde": desde.pk, "hacia": hacia.pk, "motivo": motivo},
         )
         liberar(desde, usuario)
+    return turno
+
+
+def cancelar(usuario: User, turno_id: int, motivo: str) -> Turno:
+    """Resuelve un turno activo sin atenderlo. Si estaba en un puesto, lo libera."""
+    turno = Turno.objects.filter(pk=turno_id).first()
+    if turno is None:
+        raise Turno.DoesNotExist
+    with transaction.atomic():
+        # Las colas de todo puesto que pueda tenerlo: sea cual sea su puesto al
+        # bloquearlo, liberar ese puesto no pide colas fuera del orden común.
+        seleccion.bloquear_colas(
+            Cola.objects.filter(
+                Q(pk=turno.cola_id) | Q(servicios__ventanillas__servicios=turno.servicio_id)
+            ).values_list("pk", flat=True)
+        )
+        turno = (
+            Turno.objects.select_for_update(of=("self",))
+            .select_related("ventanilla")
+            .get(pk=turno_id)
+        )
+        if turno.estado not in ACTIVOS:
+            raise TurnoCambio
+        ventanilla = turno.ventanilla
+        turno.estado = EstadoTurno.CANCELADO
+        turno.save(update_fields=["estado"])
+        avisar_cambio([turno.cola_id])
+        Evento.registrar(
+            TipoEvento.CANCELACION,
+            momento=reloj.ahora(),
+            usuario=usuario,
+            turno=turno,
+            detalle={"motivo": motivo, "ventanilla": ventanilla.pk if ventanilla else None},
+        )
+        if ventanilla is not None:  # Solo los turnos en curso tienen puesto.
+            liberar(ventanilla, usuario)
     return turno

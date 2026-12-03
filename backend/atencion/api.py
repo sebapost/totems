@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accesos.api import EsOperador, PuestoSerializer, usuario_de
-from atencion import jornada, operacion, puesto
+from atencion import cierre, jornada, operacion, puesto
 from atencion.models import Jornada
 from atencion.operacion import Panel, ResumenServicio
 from atencion.transiciones import Accion
@@ -19,7 +19,7 @@ class JornadaSerializer(serializers.ModelSerializer[Jornada]):
 
     class Meta:
         model = Jornada
-        fields = ["id", "dia", "abierta_en", "abierta_por"]
+        fields = ["id", "dia", "abierta_en", "abierta_por", "cerrada_en"]
 
 
 class JornadaView(APIView):
@@ -40,6 +40,28 @@ class JornadaView(APIView):
 
 class Conflicto(APIException):
     status_code = status.HTTP_409_CONFLICT
+
+
+class CierreView(APIView):
+    def post(self, request: Request, pk: int) -> Response:
+        usuario = usuario_de(request)
+        if not cierre.puede_cerrar(usuario):
+            raise PermissionDenied("No tiene permiso para cerrar la jornada.")
+        try:
+            cerrada = cierre.cerrar(usuario, pk)
+        except Jornada.DoesNotExist as error:
+            raise NotFound("La jornada no existe.") from error
+        except cierre.ConTurnosActivos as error:
+            return Response(
+                {
+                    "detail": "Resuelva los turnos activos antes de cerrar la jornada.",
+                    "turnos": [
+                        {"id": t.pk, "codigo": t.codigo, "estado": t.estado} for t in error.turnos
+                    ],
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(JornadaSerializer(cerrada).data)
 
 
 class ServicioPanelSerializer(serializers.Serializer[ResumenServicio]):

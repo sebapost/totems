@@ -18,7 +18,10 @@ class Jornada(models.Model):
 
     class Meta:
         ordering = ["-abierta_en"]
-        permissions = [("abrir_jornada", "Puede abrir la jornada")]
+        permissions = [
+            ("abrir_jornada", "Puede abrir la jornada"),
+            ("cerrar_jornada", "Puede cerrar la jornada"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 models.Value(True),

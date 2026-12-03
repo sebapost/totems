@@ -19,6 +19,7 @@ export interface Puesto {
   nombre: string;
   rotulo_publico: string;
   servicios: ServicioResumen[];
+  pausado: boolean;
   en_uso?: boolean;
 }
 
@@ -41,6 +42,7 @@ export interface TurnoEnCurso {
   codigo: string;
   servicio: string;
   estado: EstadoTurno;
+  preferencial: boolean;
   emitido_en: string;
   llamado_en: string | null;
 }

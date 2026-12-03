@@ -109,6 +109,9 @@ describe("clienteVentanilla", () => {
     ["dejarPuesto", [], "DELETE", "/api/operador/puesto/", undefined],
     ["abrirJornada", [], "POST", "/api/jornada/", undefined],
     ["siguiente", [], "POST", "/api/operador/atencion/siguiente/", undefined],
+    ["pausar", [], "POST", "/api/operador/puesto/pausa/", undefined],
+    ["reanudar", [], "DELETE", "/api/operador/puesto/pausa/", undefined],
+    ["devolver", [4, "Sin orden"], "POST", "/api/operador/atencion/devolver/", { turno: 4, motivo: "Sin orden" }],
   ] as const)("%s llama a %s %s", async (metodo, args, verbo, url, datos) => {
     const { fetchFn, api } = cliente(respuesta(204));
     const llamar = api[metodo] as (...a: readonly unknown[]) => Promise<unknown>;

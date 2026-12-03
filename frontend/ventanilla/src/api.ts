@@ -18,6 +18,9 @@ export interface ClienteVentanilla {
   abrirJornada(): Promise<Resultado<Jornada>>;
   siguiente(): Promise<Resultado<Panel>>;
   actuar(accion: AccionTurno, turno: number): Promise<Resultado<Panel>>;
+  pausar(): Promise<Resultado<Panel>>;
+  reanudar(): Promise<Resultado<Panel>>;
+  devolver(turno: number, motivo: string): Promise<Resultado<Panel>>;
 }
 
 const SIN_CONEXION = "Sin conexión con el servidor.";
@@ -81,5 +84,9 @@ export function clienteVentanilla(
     abrirJornada: () => pedir("POST", "/api/jornada/"),
     siguiente: () => pedir("POST", "/api/operador/atencion/siguiente/"),
     actuar: (accion, turno) => pedir("POST", `/api/operador/atencion/${accion}/`, { turno }),
+    pausar: () => pedir("POST", "/api/operador/puesto/pausa/"),
+    reanudar: () => pedir("DELETE", "/api/operador/puesto/pausa/"),
+    devolver: (turno, motivo) =>
+      pedir("POST", "/api/operador/atencion/devolver/", { turno, motivo }),
   };
 }

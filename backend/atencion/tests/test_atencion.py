@@ -279,6 +279,7 @@ class TestAtencion:
         op1.siguiente()
         op1.accion("llamar", turno)
         en_curso = op1.panel()["turno"]
+        assert en_curso["preferencial"] is False
         assert en_curso["codigo"] == "A001"
         assert en_curso["estado"] == "llamado"
         assert en_curso["servicio"] == "Servicio A"

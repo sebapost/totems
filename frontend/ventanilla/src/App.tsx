@@ -132,6 +132,8 @@ export function App({ cliente, intervaloMs = 5000, ahora = () => new Date() }: P
             })
           }
           alActuar={(accion, turno) => operar(() => cliente.actuar(accion, turno))}
+          alDevolver={(turno, motivo) => operar(() => cliente.devolver(turno, motivo))}
+          alCambiarPausa={() => operar(vista.panel.puesto.pausado ? cliente.reanudar : cliente.pausar)}
           alCambiarPuesto={async () => {
             await cliente.dejarPuesto();
             await entrar(vista.usuario);
@@ -200,16 +202,51 @@ function EleccionDePuesto(props: {
   );
 }
 
+function Devolucion(props: {
+  ocupado: boolean;
+  alConfirmar: (motivo: string) => Promise<void>;
+  alCancelar: () => void;
+}) {
+  const [motivo, setMotivo] = useState("");
+  return (
+    <form
+      className="devolucion"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void props.alConfirmar(motivo.trim());
+      }}
+    >
+      <label>
+        Motivo de la devolución
+        <textarea value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} />
+      </label>
+      <div className="acciones">
+        <button type="submit" disabled={props.ocupado || !motivo.trim()}>
+          Confirmar devolución
+        </button>
+        <button type="button" className="secundario" onClick={props.alCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function TurnoActual(props: {
   turno: TurnoEnCurso;
   ocupado: boolean;
   alActuar: (accion: AccionTurno, turno: number) => Promise<void>;
+  alDevolver: (turno: number, motivo: string) => Promise<void>;
 }) {
   const { turno } = props;
+  const [devolviendo, setDevolviendo] = useState(false);
   return (
     <section className="tarjeta turno" aria-labelledby="t-turno">
       <h2 id="t-turno">Turno en curso</h2>
-      <p className="codigo">{turno.codigo}</p>
+      <p className="codigo">
+        {turno.codigo}
+        {turno.preferencial && <span className="preferencial">Preferencial</span>}
+      </p>
       <p>
         {turno.servicio} · emitido {horaMinutos(turno.emitido_en)}
         {turno.llamado_en && ` · llamado ${horaMinutos(turno.llamado_en)}`}
@@ -227,7 +264,24 @@ function TurnoActual(props: {
             {ETIQUETA_ACCION[accion]}
           </button>
         ))}
+        {!devolviendo && (
+          <button
+            type="button"
+            className="secundario"
+            disabled={props.ocupado}
+            onClick={() => setDevolviendo(true)}
+          >
+            Devolver a la cola
+          </button>
+        )}
       </div>
+      {devolviendo && (
+        <Devolucion
+          ocupado={props.ocupado}
+          alConfirmar={(motivo) => props.alDevolver(turno.id, motivo)}
+          alCancelar={() => setDevolviendo(false)}
+        />
+      )}
     </section>
   );
 }
@@ -241,6 +295,8 @@ function Atencion(props: {
   alAbrirJornada: () => Promise<void>;
   alPedirSiguiente: () => Promise<void>;
   alActuar: (accion: AccionTurno, turno: number) => Promise<void>;
+  alDevolver: (turno: number, motivo: string) => Promise<void>;
+  alCambiarPausa: () => Promise<void>;
   alCambiarPuesto: () => Promise<void>;
   alSalir: () => Promise<void>;
 }) {
@@ -250,6 +306,9 @@ function Atencion(props: {
       <header className="cabecera">
         <strong>{panel.puesto.rotulo_publico}</strong>
         <span>{props.usuario.username}</span>
+        <button type="button" className="secundario" disabled={ocupado} onClick={() => void props.alCambiarPausa()}>
+          {panel.puesto.pausado ? "Reanudar puesto" : "Pausar puesto"}
+        </button>
         <button type="button" className="secundario" disabled={ocupado} onClick={() => void props.alCambiarPuesto()}>
           Cambiar puesto
         </button>
@@ -257,6 +316,12 @@ function Atencion(props: {
           Cerrar sesión
         </button>
       </header>
+
+      {panel.puesto.pausado && (
+        <p className="pausa" role="status">
+          Puesto en pausa: no recibe turnos nuevos.
+        </p>
+      )}
 
       {panel.jornada ? (
         <p className="jornada">Jornada abierta por {panel.jornada.abierta_por} a las {horaMinutos(panel.jornada.abierta_en)}</p>
@@ -296,13 +361,19 @@ function Atencion(props: {
       </section>
 
       {panel.turno ? (
-        <TurnoActual turno={panel.turno} ocupado={ocupado} alActuar={props.alActuar} />
+        <TurnoActual
+          key={panel.turno.id}
+          turno={panel.turno}
+          ocupado={ocupado}
+          alActuar={props.alActuar}
+          alDevolver={props.alDevolver}
+        />
       ) : (
         <section className="tarjeta turno">
           <button
             type="button"
             className="principal"
-            disabled={ocupado || !panel.jornada}
+            disabled={ocupado || !panel.jornada || panel.puesto.pausado}
             onClick={() => void props.alPedirSiguiente()}
           >
             Solicitar siguiente turno

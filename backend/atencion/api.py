@@ -54,7 +54,7 @@ class TurnoEnCursoSerializer(serializers.ModelSerializer[Turno]):
 
     class Meta:
         model = Turno
-        fields = ["id", "codigo", "servicio", "estado", "emitido_en", "llamado_en"]
+        fields = ["id", "codigo", "servicio", "estado", "preferencial", "emitido_en", "llamado_en"]
 
 
 class PanelSerializer(serializers.Serializer[Panel]):

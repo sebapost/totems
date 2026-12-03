@@ -10,6 +10,7 @@ const V1: Puesto = {
   nombre: "V1",
   rotulo_publico: "Ventanilla 1",
   servicios: [{ id: 10, prefijo: "A", nombre_publico: "Toma de muestras" }],
+  pausado: false,
 };
 const V2: Puesto = { ...V1, id: 2, nombre: "V2", rotulo_publico: "Ventanilla 2" };
 const JORNADA: Jornada = { id: 1, dia: "2026-12-02", abierta_en: "2026-12-02T08:00:00-03:00", abierta_por: "sup" };
@@ -36,12 +37,13 @@ class Servidor implements ClienteVentanilla {
   cola = ["A001", "A002"];
   turno: Panel["turno"] = null;
   ocupados = new Set<number>();
+  pausado = false;
   eventos: string[] = [];
 
   panelActual(): Panel {
     if (!this.puesto) throw new Error("sin puesto");
     return {
-      puesto: this.puesto,
+      puesto: { ...this.puesto, pausado: this.pausado },
       jornada: this.jornada,
       colas: [{ servicio: "A", nombre: "Toma de muestras", pendientes: this.cola.length, espera_desde: this.cola.length ? "2026-12-02T09:00:00-03:00" : null }],
       turno: this.turno,
@@ -74,11 +76,26 @@ class Servidor implements ClienteVentanilla {
     this.jornada = JORNADA;
     return ok(JORNADA);
   });
+  pausar = vi.fn(async () => {
+    this.pausado = true;
+    return ok(this.panelActual());
+  });
+  reanudar = vi.fn(async () => {
+    this.pausado = false;
+    return ok(this.panelActual());
+  });
+  devolver = vi.fn(async (turno: number, motivo: string) => {
+    this.eventos.push(`devolver:${turno}:${motivo}`);
+    if (this.turno) this.cola.unshift(this.turno.codigo);
+    this.turno = null;
+    return ok(this.panelActual());
+  });
   siguiente = vi.fn(async () => {
+    if (this.pausado) return falla(409, "Su puesto está en pausa.");
     if (!this.jornada) return falla(409, "No hay una jornada abierta.");
     const codigo = this.cola.shift();
     if (codigo && !this.turno) {
-      this.turno = { id: 1, codigo, servicio: "Toma de muestras", estado: "asignado", emitido_en: "2026-12-02T09:00:00-03:00", llamado_en: null };
+      this.turno = { id: 1, codigo, servicio: "Toma de muestras", estado: "asignado", preferencial: codigo === "A002", emitido_en: "2026-12-02T09:00:00-03:00", llamado_en: null };
     }
     return ok(this.panelActual());
   });
@@ -218,7 +235,10 @@ describe("panel", () => {
     const turno = await screen.findByRole("region", { name: "Turno en curso" });
     expect(within(turno).getByText("A001")).toBeInTheDocument();
     expect(within(turno).getByText("Asignado, sin llamar")).toBeInTheDocument();
-    expect(within(turno).getAllByRole("button").map((b) => b.textContent)).toEqual(["Llamar"]);
+    expect(within(turno).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Llamar",
+      "Devolver a la cola",
+    ]);
 
     await pulsar("Llamar");
     expect(await screen.findByText("Llamado")).toBeInTheDocument();
@@ -288,5 +308,81 @@ describe("panel", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("pausa del puesto", () => {
+  it("pausar avisa, bloquea pedir turnos y reanudar lo restablece", async () => {
+    const { servidor, usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Pausar puesto" }));
+    expect(await screen.findByText("Puesto en pausa: no recibe turnos nuevos.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solicitar siguiente turno" })).toBeDisabled();
+    expect(servidor.pausar).toHaveBeenCalledOnce();
+
+    await usuario.click(screen.getByRole("button", { name: "Reanudar puesto" }));
+    expect(await screen.findByRole("button", { name: "Pausar puesto" })).toBeInTheDocument();
+    expect(screen.queryByText("Puesto en pausa: no recibe turnos nuevos.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solicitar siguiente turno" })).toBeEnabled();
+  });
+
+  it("en pausa se puede terminar el turno en curso", async () => {
+    const { usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    await usuario.click(await screen.findByRole("button", { name: "Pausar puesto" }));
+    expect(await screen.findByRole("button", { name: "Llamar" })).toBeEnabled();
+  });
+});
+
+describe("devolver a la cola", () => {
+  it("cp13: pide el motivo y devuelve el turno", async () => {
+    const { servidor, usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    await usuario.click(await screen.findByRole("button", { name: "Llamar" }));
+    await usuario.click(await screen.findByRole("button", { name: "Devolver a la cola" }));
+
+    const confirmar = screen.getByRole("button", { name: "Confirmar devolución" });
+    expect(confirmar).toBeDisabled();
+    await usuario.type(screen.getByLabelText("Motivo de la devolución"), "Falta orden médica");
+    await usuario.click(confirmar);
+
+    expect(await screen.findByRole("button", { name: "Solicitar siguiente turno" })).toBeInTheDocument();
+    expect(servidor.eventos).toEqual(["llamar:1", "devolver:1:Falta orden médica"]);
+  });
+
+  it("cancelar la devolución mantiene el turno", async () => {
+    const { servidor, usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    await usuario.click(await screen.findByRole("button", { name: "Devolver a la cola" }));
+    await usuario.type(screen.getByLabelText("Motivo de la devolución"), "x");
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByLabelText("Motivo de la devolución")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Llamar" })).toBeInTheDocument();
+    expect(servidor.devolver).not.toHaveBeenCalled();
+  });
+
+  it("un motivo en blanco no permite confirmar", async () => {
+    const { usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    await usuario.click(await screen.findByRole("button", { name: "Devolver a la cola" }));
+    await usuario.type(screen.getByLabelText("Motivo de la devolución"), "   ");
+    expect(screen.getByRole("button", { name: "Confirmar devolución" })).toBeDisabled();
+  });
+});
+
+describe("preferencia", () => {
+  it("marca el turno preferencial", async () => {
+    const servidor = new Servidor();
+    servidor.cola = ["A002"];
+    const { usuario } = await enPuesto(servidor);
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    const turno = await screen.findByRole("region", { name: "Turno en curso" });
+    expect(within(turno).getByText("Preferencial")).toBeInTheDocument();
+  });
+
+  it("un turno ordinario no lleva la marca", async () => {
+    const { usuario } = await enPuesto();
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    const turno = await screen.findByRole("region", { name: "Turno en curso" });
+    expect(within(turno).queryByText("Preferencial")).not.toBeInTheDocument();
   });
 });

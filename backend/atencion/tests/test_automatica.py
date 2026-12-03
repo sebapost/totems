@@ -8,7 +8,7 @@ from accesos.models import Rol
 from atencion import asignacion, jornada
 from atencion.models import Jornada
 from auditoria.models import Evento, TipoEvento
-from configuracion.models import AsignacionCola, Cola, SeleccionPuesto
+from configuracion.models import AsignacionCola, Cola, SeleccionPuesto, Ventanilla
 from conftest import CrearUsuario, Escenario, FijarHora, Operador, a_las, turno_en_cola
 from turnos.models import EstadoTurno, Turno
 
@@ -287,3 +287,39 @@ class TestConfiguracion:
             },
         }
         assert asignado_a(turno) == "V1"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_un_puesto_ocupado_en_su_propia_solicitud_se_salta(
+    escenario: Escenario, crear_usuario: CrearUsuario, hora: FijarHora
+) -> None:
+    """Si el operador de V2 está pidiendo a mano (fila bloqueada), el reparto sigue con V1."""
+    import threading
+
+    from django.db import transaction
+
+    jornada.abrir(crear_usuario("sup", Rol.SUPERVISOR))
+    automatica(escenario, SeleccionPuesto.MAYOR_TIEMPO)
+    abrir_puestos(escenario, crear_usuario, hora, "V2", "V1")
+    turno = turno_en_cola(escenario.servicio_a, a_las(9, 10))
+    responsable = User.objects.get(username="sup")
+    terminado = threading.Event()
+
+    def repartir_en_otro_hilo() -> None:
+        from django.db import connection
+
+        try:
+            with transaction.atomic():
+                repartir(escenario, responsable)
+        finally:
+            connection.close()
+            terminado.set()
+
+    with transaction.atomic():
+        Ventanilla.objects.select_for_update().get(pk=escenario.v2.pk)
+        hilo = threading.Thread(target=repartir_en_otro_hilo)
+        hilo.start()
+        assert terminado.wait(timeout=5), "el reparto esperó el bloqueo de V2"
+    hilo.join()
+
+    assert asignado_a(turno) == "V1"

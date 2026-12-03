@@ -64,9 +64,10 @@ class TestPausa:
         assert evento.usuario is not None and evento.usuario.username == "op1"
         assert evento.detalle == {"ventanilla": op1.puesto.pk}
 
-    def test_sin_puesto_no_hay_pausa(self, op1: Operador) -> None:
+    @pytest.mark.parametrize("metodo", ["post", "delete"])
+    def test_sin_puesto_no_hay_pausa_ni_reanudacion(self, op1: Operador, metodo: str) -> None:
         cerrar(op1)
-        respuesta = op1.cliente.post("/api/operador/puesto/pausa/")
+        respuesta = getattr(op1.cliente, metodo)("/api/operador/puesto/pausa/")
         assert respuesta.status_code == 409
         assert respuesta.json() == {"detail": "Elija un puesto antes de atender."}
 

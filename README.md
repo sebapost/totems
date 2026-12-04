@@ -129,7 +129,12 @@ llama y registra la atención; la pantalla del laboratorio muestra el llamado.
 1. En el admin, crear colas, servicios (prefijo de 1 a 3 mayúsculas y horario) y
    ventanillas con los servicios que atienden.
 2. Crear las cuentas individuales, asignarles su grupo (`operador`, `supervisor` o
-   `administrador`) y crear las autorizaciones de puesto de cada operador.
+   `administrador`) y crear las autorizaciones de puesto de cada operador. El grupo
+   `administrador` basta para entrar al admin (no hace falta marcar *Es staff*): configura
+   catálogos, equipos, flujos, vistas de sala y cuentas, y consulta turnos, jornadas y la
+   bitácora. No puede crear superusuarios ni modificarlos. Los permisos de cada grupo
+   los fija el sistema en cada `migrate`; los cambios hechos a mano en un grupo se
+   descartan.
 3. Registrar cada tótem y pantalla en el admin (*Dispositivos → Añadir*) o con el
    comando. El token se muestra una sola vez al guardar y se configura en el equipo;
    solo se guarda su huella, así que si se pierde hay que revocar y registrar de nuevo:

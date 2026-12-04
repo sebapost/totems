@@ -38,7 +38,7 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.apps.AdminTurnos",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",

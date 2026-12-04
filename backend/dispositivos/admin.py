@@ -44,7 +44,7 @@ class DispositivoAdmin(admin.ModelAdmin[Dispositivo]):
     def estado_conexion(self, dispositivo: Dispositivo) -> str:
         return conexion(dispositivo.ultima_comunicacion, reloj.ahora()).label
 
-    @admin.action(description="Revocar los equipos seleccionados")
+    @admin.action(description="Revocar los equipos seleccionados", permissions=["change"])
     def revocar(self, request: HttpRequest, equipos: QuerySet[Dispositivo]) -> None:
         cantidad = equipos.update(activo=False)
         self.message_user(request, f"{cantidad} equipo(s) revocado(s).", messages.SUCCESS)

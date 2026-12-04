@@ -3,6 +3,7 @@ from typing import Any
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -62,7 +63,9 @@ class FlujoAdmin(admin.ModelAdmin[Flujo]):
         url = reverse("admin:flujos_flujo_previsualizar", args=[flujo.pk])
         return format_html('<a href="{}">Previsualizar</a>', url)
 
-    @admin.action(description="Publicar el borrador de los flujos seleccionados")
+    @admin.action(
+        description="Publicar el borrador de los flujos seleccionados", permissions=["change"]
+    )
     def publicar(self, request: HttpRequest, flujos: QuerySet[Flujo]) -> None:
         assert isinstance(request.user, User)
         for flujo in flujos:
@@ -85,6 +88,8 @@ class FlujoAdmin(admin.ModelAdmin[Flujo]):
         return [propia, *super().get_urls()]
 
     def vista_previa(self, request: HttpRequest, pk: int) -> HttpResponse:
+        if not self.has_view_permission(request):
+            raise PermissionDenied
         flujo = get_object_or_404(Flujo, pk=pk)
         contexto: dict[str, Any] = {
             **self.admin_site.each_context(request),

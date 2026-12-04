@@ -134,3 +134,36 @@ def test_una_pantalla_sin_configurar_lo_informa(escenario: Escenario) -> None:
 def test_un_totem_no_consulta_la_sala(escenario: Escenario) -> None:
     _, token = Dispositivo.registrar("Tótem", TipoDispositivo.TOTEM)
     assert equipo(token).get("/api/pantalla/estado/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_una_emision_concurrente_no_rompe_el_estado(escenario: Escenario) -> None:
+    """Prueba de carga S6: un turno emitido mientras se calcula el estado daba 500 (KeyError).
+
+    Se inserta el turno justo después de la primera lectura de pendientes, como
+    lo haría un tótem en otra conexión.
+    """
+    from django.db import connection
+
+    from sala.estado import estado_de
+
+    turno_en_cola(escenario.servicio_a, a_las(9, 0))
+    vista = VistaSala.objects.create(
+        dispositivo=Dispositivo.registrar("P", TipoDispositivo.PANTALLA)[0]
+    )
+    vista.colas.set([escenario.servicio_a.cola])
+    insertado = False
+
+    def emitir_en_medio(ejecutar: Any, sql: str, params: Any, many: bool, contexto: Any) -> Any:
+        nonlocal insertado
+        resultado = ejecutar(sql, params, many, contexto)
+        if not insertado and '"turnos_turno"' in sql and EstadoTurno.PENDIENTE in params:
+            insertado = True
+            turno_en_cola(escenario.servicio_a, a_las(9, 5))
+        return resultado
+
+    with connection.execute_wrapper(emitir_en_medio):
+        estado = estado_de(vista)
+
+    assert insertado
+    assert estado.proximos[0].codigos[0] == "A001"

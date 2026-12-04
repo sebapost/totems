@@ -35,9 +35,12 @@ def regla_de(cola: Cola) -> ReglaCola:
     return ReglaCola(cola.regla_preferencial, ciclo, cola.posicion_ciclo)
 
 
+# Campos de un Candidato, en su orden.
+CAMPOS_CANDIDATO = ("pk", "cola_id", "servicio__prefijo", "preferencial", "emitido_en")
+
+
 def candidatos(turnos: QuerySet[Turno]) -> list[Candidato]:
-    filas = turnos.values_list("pk", "cola_id", "servicio__prefijo", "preferencial", "emitido_en")
-    return [Candidato(*fila) for fila in filas]
+    return [Candidato(*fila) for fila in turnos.values_list(*CAMPOS_CANDIDATO)]
 
 
 def bloquear_colas_de(ventanilla: Ventanilla) -> dict[int, ReglaCola]:

@@ -1,0 +1,81 @@
+{
+  "parametros": {
+    "totems": 8,
+    "operadores": 24,
+    "pantallas": 12,
+    "duracion_s": 120.0,
+    "emision_media_s": 5.0,
+    "atencion_media_s": 0
+  },
+  "emitidos": 161,
+  "atendidos": 161,
+  "emisiones_por_minuto": 80.5,
+  "llamados_no_vistos": 0,
+  "operaciones": {
+    "emision": {
+      "n": 161,
+      "errores": 0,
+      "p50_ms": 322.2,
+      "p95_ms": 792.3,
+      "p99_ms": 919.8,
+      "max_ms": 1020.0
+    },
+    "estado_pantalla": {
+      "n": 9672,
+      "errores": 0,
+      "p50_ms": 244.5,
+      "p95_ms": 508.5,
+      "p99_ms": 589.5,
+      "max_ms": 753.5
+    },
+    "finalizar": {
+      "n": 161,
+      "errores": 0,
+      "p50_ms": 428.0,
+      "p95_ms": 858.9,
+      "p99_ms": 1020.5,
+      "max_ms": 1036.1
+    },
+    "flujo": {
+      "n": 8,
+      "errores": 0,
+      "p50_ms": 496.5,
+      "p95_ms": 523.3,
+      "p99_ms": 523.3,
+      "max_ms": 523.3
+    },
+    "iniciar": {
+      "n": 161,
+      "errores": 0,
+      "p50_ms": 399.2,
+      "p95_ms": 814.3,
+      "p99_ms": 890.1,
+      "max_ms": 945.7
+    },
+    "llamado_visible": {
+      "n": 1932,
+      "errores": 0,
+      "p50_ms": 474.3,
+      "p95_ms": 836.5,
+      "p99_ms": 1004.5,
+      "max_ms": 1215.1
+    },
+    "llamar": {
+      "n": 161,
+      "errores": 0,
+      "p50_ms": 443.1,
+      "p95_ms": 899.2,
+      "p99_ms": 1018.2,
+      "max_ms": 1036.1
+    },
+    "siguiente": {
+      "n": 3870,
+      "errores": 0,
+      "p50_ms": 239.8,
+      "p95_ms": 703.7,
+      "p99_ms": 847.9,
+      "max_ms": 1093.7
+    }
+  },
+  "problemas": []
+}

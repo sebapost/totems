@@ -91,8 +91,13 @@ export function App({
     return () => window.clearInterval(id);
   }, [enAtencion, usuario, cliente, intervaloMs, ahora]);
 
+  /** El servidor cierra el puesto al salir; si hay un turno en curso se queda y explica por qué. */
   const salir = async () => {
-    await cliente.cerrarSesion();
+    const resultado = await cliente.cerrarSesion();
+    if (!resultado.ok) {
+      setError(resultado.mensaje);
+      return;
+    }
     setError(null);
     setAviso(null);
     setVista({ fase: "login" });
@@ -148,7 +153,11 @@ export function App({
           alDevolver={(turno, motivo) => operar(() => cliente.devolver(turno, motivo))}
           alCambiarPausa={() => operar(vista.panel.puesto.pausado ? cliente.reanudar : cliente.pausar)}
           alCambiarPuesto={async () => {
-            await cliente.dejarPuesto();
+            const resultado = await cliente.dejarPuesto();
+            if (!resultado.ok) {
+              setError(resultado.mensaje);
+              return;
+            }
             await entrar(vista.usuario);
           }}
           alSalir={salir}

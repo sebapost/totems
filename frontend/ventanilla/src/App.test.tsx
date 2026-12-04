@@ -30,6 +30,8 @@ const SIGUIENTE: Record<string, EstadoTurno | null> = {
 };
 
 /** Servidor en memoria con las reglas básicas del real. */
+const EN_CURSO = "Termine o devuelva el turno en curso antes de dejar el puesto.";
+
 class Servidor implements ClienteVentanilla {
   sesion = false;
   puesto: Puesto | null = null;
@@ -59,7 +61,9 @@ class Servidor implements ClienteVentanilla {
     return ok({ username: "op1", roles: ["operador"] });
   });
   cerrarSesion = vi.fn(async () => {
+    if (this.turno) return falla(409, EN_CURSO); // el servidor cierra el puesto al salir
     this.sesion = false;
+    this.puesto = null;
     return ok(null);
   });
   puestos = vi.fn(async () => ok([V1, V2]));
@@ -69,6 +73,7 @@ class Servidor implements ClienteVentanilla {
     return ok(this.puesto);
   });
   dejarPuesto = vi.fn(async () => {
+    if (this.turno) return falla(409, EN_CURSO);
     this.puesto = null;
     return ok(null);
   });
@@ -192,6 +197,19 @@ describe("puesto", () => {
     await usuario.click(screen.getByRole("button", { name: "Cambiar puesto" }));
     expect(await screen.findByRole("heading", { name: "Elija su puesto" })).toBeInTheDocument();
     expect(servidor.dejarPuesto).toHaveBeenCalledOnce();
+  });
+
+  it.each(["Cerrar sesión", "Cambiar puesto"])("con un turno en curso, %s muestra el motivo y no sale", async (boton) => {
+    const { servidor, usuario } = await enPuesto();
+    servidor.turno = { id: 1, codigo: "A001", servicio: "A", estado: "en_atencion", preferencial: false, emitido_en: "2026-12-02T09:00:00-03:00", llamado_en: "2026-12-02T09:04:00-03:00" };
+    await usuario.click(screen.getByRole("button", { name: "Solicitar siguiente turno" }));
+    await screen.findByText("A001");
+
+    await usuario.click(screen.getByRole("button", { name: boton }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(EN_CURSO);
+    expect(screen.getByText("A001")).toBeInTheDocument();
+    expect(servidor.sesion).toBe(true);
   });
 
   it("cerrar sesión vuelve al ingreso", async () => {

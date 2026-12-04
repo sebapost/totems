@@ -82,6 +82,12 @@ class LoginView(APIView):
 
 class LogoutView(APIView):
     def post(self, request: Request) -> Response:
+        """Cierra el puesto en uso y luego la sesión: el puesto no queda sin operador."""
+        if isinstance(request.user, User):
+            try:
+                puesto.cerrar(request.user)
+            except puesto.ConTurnoEnCurso as error:
+                raise ConTurnoEnCurso from error
         logout(request._request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

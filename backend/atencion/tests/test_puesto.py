@@ -135,3 +135,25 @@ def test_los_eventos_del_puesto_usan_la_hora_del_servidor(op1: Operador, hora: F
     assert Evento.objects.get(tipo=TipoEvento.PAUSA_PUESTO).momento == datetime(
         2026, 12, 5, 11, 15, tzinfo=SANTIAGO
     )
+
+
+class TestCerrarSesion:
+    """Salir de la ventanilla cierra el puesto: no queda en uso sin operador."""
+
+    def test_libera_el_puesto(self, op1: Operador) -> None:
+        assert op1.cliente.post("/api/auth/logout/").status_code == 204
+        assert eventos(TipoEvento.CIERRE_PUESTO) == 1
+        assert not op1.usuario.autorizaciones.filter(en_uso=True).exists()
+        assert op1.cliente.get("/api/operador/atencion/").status_code == 403
+
+    def test_con_un_turno_en_curso_no_sale(self, escenario: Escenario, op1: Operador) -> None:
+        turno_en_cola(escenario.servicio_a, a_las(9, 0))
+        op1.siguiente()
+
+        respuesta = op1.cliente.post("/api/auth/logout/")
+
+        assert respuesta.status_code == 409
+        assert respuesta.json() == {
+            "detail": "Termine o devuelva el turno en curso antes de dejar el puesto."
+        }
+        assert op1.panel()["turno"]["codigo"] == "A001"  # sigue con su sesión y su turno

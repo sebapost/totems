@@ -6,7 +6,7 @@ automáticas que lo verifican; todas corren en cada cambio.
 
 | Suite | Comando | Resultado S6 |
 |---|---|---|
-| Backend (unitarias e integración, PostgreSQL real) | `cd backend && uv run pytest` | 518 pruebas en verde; ruff y mypy sin hallazgos |
+| Backend (unitarias e integración, PostgreSQL real) | `cd backend && uv run pytest` | 527 pruebas en verde; ruff y mypy sin hallazgos |
 | SPA (tótem, pantalla, ventanilla, compartido) | `cd frontend && pnpm test` | 204 pruebas en verde (tótem 82, ventanilla 72, pantalla 23, compartido 27); typecheck limpio |
 | Extremo a extremo (Playwright) | `cd tests/e2e && pnpm test` | 12 recorridos en verde |
 | Carga (PR-22) | `python -m carga` (ver [requisitos](requisitos.md)) | 5 corridas sin errores ni problemas de consistencia |

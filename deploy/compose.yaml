@@ -8,7 +8,8 @@ services:
     environment:
       POSTGRES_DB: turnos
       POSTGRES_USER: turnos
-      POSTGRES_PASSWORD: turnos-dev
+      # En el servidor, la clave de /etc/turnos/entorno (manual de instalación).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-turnos-dev}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

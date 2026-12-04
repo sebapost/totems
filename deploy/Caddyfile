@@ -1,6 +1,9 @@
 # Proxy inverso HTTPS para el ambiente local de prueba (TD-04).
 # Usa la autoridad certificadora interna de Caddy; en el hospital TI
-# reemplaza `tls internal` por el certificado institucional.
+# reemplaza `tls internal` por el certificado institucional y define
+# TURNOS_SITIO (por ejemplo https://turnos.hospital.local).
+# Caddy redirige HTTP a HTTPS. No se envía HSTS: con una CA interna, un
+# certificado vencido dejaría a los equipos sin forma de continuar.
 {
 	http_port 8080
 	https_port 8443
@@ -17,7 +20,7 @@
 	}
 }
 
-https://localhost:8443 {
+{$TURNOS_SITIO:https://localhost:8443} {
 	tls internal
 
 	handle_path /static/* {

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import django_stubs_ext
+from django.core.exceptions import ImproperlyConfigured
 
 # Permite escribir ModelAdmin[Modelo] y similares, que exige mypy estricto.
 django_stubs_ext.monkeypatch()
@@ -26,6 +27,12 @@ def _env_bool(nombre: str, por_omision: bool) -> bool:
 
 DEBUG = _env_bool("TURNOS_DEBUG", True)
 SECRET_KEY = _env("TURNOS_SECRET_KEY", "solo-para-desarrollo-no-usar-en-produccion")
+if not DEBUG and ("TURNOS_SECRET_KEY" not in os.environ or len(SECRET_KEY) < 50):
+    # Firma sesiones y CSRF: en producción no puede ser la de desarrollo ni una débil.
+    raise ImproperlyConfigured(
+        "Defina TURNOS_SECRET_KEY con al menos 50 caracteres aleatorios "
+        "(deploy/turnos.env.ejemplo explica cómo generarla)."
+    )
 ALLOWED_HOSTS = _env("TURNOS_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 CSRF_TRUSTED_ORIGINS = _env("TURNOS_CSRF_TRUSTED_ORIGINS", "https://localhost:8443").split(",")
 if DEBUG:
@@ -46,6 +53,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_spectacular",
+    "drf_spectacular_sidecar",
     "configuracion",
     "accesos",
     "dispositivos",
@@ -148,4 +156,8 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "API de gestión de turnos",
     "VERSION": "0.1.0",
+    # Swagger UI servido por el propio servidor: funciona sin Internet (PR-22).
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
 }

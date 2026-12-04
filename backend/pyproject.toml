@@ -9,7 +9,7 @@ dependencies = [
     "django>=5.2,<5.3",
     "django-stubs-ext>=6.1.2",
     "djangorestframework>=3.16",
-    "drf-spectacular>=0.28",
+    "drf-spectacular[sidecar]>=0.28",
     "psycopg[binary]>=3.2",
     "uvicorn[standard]>=0.34",
 ]

@@ -1,0 +1,31 @@
+# Servidor del sistema de turnos: Django bajo Uvicorn (API, admin y WebSocket).
+# Caddy (deploy/Caddyfile) recibe HTTPS y reenvía a 127.0.0.1:8000.
+# Instalar: copiar a /etc/systemd/system/ y
+#   systemctl daemon-reload && systemctl enable --now turnos.service
+# Antes de cada actualización: manage.py migrate y collectstatic (manual de instalación).
+[Unit]
+Description=Sistema de turnos (Uvicorn)
+After=network-online.target postgresql.service redis.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=turnos
+WorkingDirectory=/opt/turnos/backend
+EnvironmentFile=/etc/turnos/entorno
+# Solo escucha en el propio servidor: el acceso de la red pasa por Caddy.
+# Varios procesos comparten los avisos de las pantallas a través de Redis.
+ExecStart=/opt/turnos/backend/.venv/bin/uvicorn config.asgi:application \
+    --host 127.0.0.1 --port 8000 --workers ${TURNOS_PROCESOS} \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --timeout-graceful-shutdown 10 --no-server-header
+Restart=always
+RestartSec=3
+# Endurecimiento: sin acceso a /home ni escritura fuera de lo necesario.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

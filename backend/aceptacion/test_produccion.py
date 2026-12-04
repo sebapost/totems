@@ -71,13 +71,14 @@ def test_un_error_500_queda_en_el_registro_con_su_traza() -> None:
     # El handler configurado escribe en stderr; aquí se lee lo que escribiría.
     (handler,) = [h for h in logging.getLogger().handlers if h.name == "stderr"]
     assert isinstance(handler, logging.StreamHandler)
+    # Se cambia el stream sin setStream: este vacía el anterior, que bajo otros
+    # ejecutores de pruebas (mutmut) puede estar ya cerrado.
     capturado = io.StringIO()
-    original = handler.setStream(capturado)
-    try:
-        with mock.patch("sala.api.estado_de", side_effect=RuntimeError("falla de prueba")):
-            respuesta = cliente.get("/api/pantalla/estado/")
-    finally:
-        handler.setStream(original)
+    with (
+        mock.patch.object(handler, "stream", capturado),
+        mock.patch("sala.api.estado_de", side_effect=RuntimeError("falla de prueba")),
+    ):
+        respuesta = cliente.get("/api/pantalla/estado/")
 
     assert respuesta.status_code == 500
     salida = capturado.getvalue()

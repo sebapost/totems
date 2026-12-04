@@ -61,4 +61,5 @@ def otorgables() -> QuerySet[Permission]:
 
 
 def _es_superusuario(request: HttpRequest) -> bool:
-    return bool(getattr(request.user, "is_superuser", False))
+    # User y AnonymousUser tienen is_superuser.
+    return request.user.is_superuser

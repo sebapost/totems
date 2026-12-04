@@ -18,8 +18,12 @@ class TestPercentil:
         assert percentil([0.2], 95) == 0.2
 
     def test_sin_valores_no_hay_percentil(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="sin valores"):
             percentil([], 50)
+
+    def test_con_muchas_muestras(self) -> None:
+        valores = [float(v) for v in range(1, 1001)]
+        assert (percentil(valores, 50), percentil(valores, 99)) == (500.0, 990.0)
 
 
 def test_resumen_por_operacion_en_milisegundos() -> None:
@@ -41,6 +45,26 @@ def test_resumen_por_operacion_en_milisegundos() -> None:
         "motivos": {"503": 1},
     }
     assert resumen["llamar"] == {"n": 0, "errores": 1, "motivos": {"timeout": 1}}
+
+
+def test_resumen_con_cien_muestras_redondea_a_una_decima() -> None:
+    medicion = Medicion()
+    for milisegundos in range(1, 101):
+        medicion.tiempo("llamar", milisegundos / 1000 + 0.0000456)
+    medicion.error("llamar", "500")
+    medicion.error("llamar", "500")
+
+    fila = resumir(medicion)["llamar"]
+
+    assert (fila["p50_ms"], fila["p95_ms"], fila["p99_ms"], fila["max_ms"]) == (
+        50.0,
+        95.0,
+        99.0,
+        100.0,
+    )
+    assert fila["motivos"] == {"500": 2}
+    medicion.tiempo("lento", 0.0123456)
+    assert resumir(medicion)["lento"]["p50_ms"] == 12.3
 
 
 class TestProblemas:

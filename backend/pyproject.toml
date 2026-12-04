@@ -70,6 +70,6 @@ ignore_missing_imports = true
 django_settings_module = "config.settings"
 
 [tool.mutmut]
-source_paths = ["accesos/", "atencion/", "sala/", "configuracion/", "dispositivos/", "pacientes/", "flujos/", "turnos/", "auditoria/", "respaldo/", "config/solo_lectura.py"]
+source_paths = ["accesos/", "atencion/", "sala/", "configuracion/", "dispositivos/", "pacientes/", "flujos/", "turnos/", "auditoria/", "respaldo/", "config/solo_lectura.py", "config/sitio_admin.py", "carga/metricas.py"]
 do_not_mutate = ["*/migrations/*", "*/tests/*", "*/apps.py"]
-also_copy = ["config/", "conftest.py", "aceptacion/", "manage.py"]
+also_copy = ["config/", "conftest.py", "aceptacion/", "manage.py", "carga/"]

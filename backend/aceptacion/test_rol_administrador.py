@@ -210,3 +210,79 @@ class TestPermisosDeJornada:
         administrador.post(f"/admin/auth/user/{operador.pk}/change/", self.formulario(operador))
 
         assert User.objects.get(pk=operador.pk).has_perm("auditoria.view_evento")
+
+
+class TestBordesDelAcceso:
+    """Casos que la prueba de mutación de S6 mostró sin cubrir."""
+
+    def test_sin_sesion_el_admin_pide_ingresar(self) -> None:
+        respuesta = Client().get("/admin/")
+        assert respuesta.status_code == 302
+        assert respuesta["Location"].startswith("/admin/login/")
+
+    def test_un_superusuario_desactivado_no_administra(self) -> None:
+        from accesos.permisos import puede_administrar
+
+        assert not puede_administrar(User(username="x", is_superuser=True, is_active=False))
+
+    def test_el_rechazo_nombra_el_campo_usuario(self, crear_usuario: CrearUsuario) -> None:
+        crear_usuario("olga", Rol.OPERADOR)
+        pagina = Client().post("/admin/login/", {"username": "olga", "password": CLAVE})
+        texto = pagina.content.decode()
+        assert "Por favor introduzca el nombre de usuario y la clave correctos" in texto
+        assert "%(username)s" not in texto
+
+
+class TestSuperusuarioEnCuentas:
+    @pytest.fixture
+    def raiz(self) -> Client:
+        User.objects.create_superuser("raiz", password=CLAVE)
+        return entrar("raiz")
+
+    def test_ve_y_otorga_cualquier_permiso(self, raiz: Client, crear_usuario: CrearUsuario) -> None:
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        pagina = raiz.get(f"/admin/auth/user/{operador.pk}/change/").content.decode()
+        assert 'name="is_superuser"' in pagina
+        assert "Can delete turno" in pagina or "Puede eliminar turno" in pagina
+
+    def test_quita_un_permiso_y_no_vuelve(self, raiz: Client, crear_usuario: CrearUsuario) -> None:
+        from django.contrib.auth.models import Permission
+
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        operador.user_permissions.add(Permission.objects.get(codename="view_evento"))
+
+        datos = TestPermisosDeJornada().formulario(operador)
+        respuesta = raiz.post(f"/admin/auth/user/{operador.pk}/change/", datos)
+
+        assert respuesta.status_code == 302
+        assert not User.objects.get(pk=operador.pk).user_permissions.exists()
+
+
+def test_el_administrador_crea_una_cuenta(administrador: Client) -> None:
+    respuesta = administrador.post(
+        "/admin/auth/user/add/",
+        {
+            "username": "nueva",
+            "password1": "clave-larga-de-prueba-9",
+            "password2": "clave-larga-de-prueba-9",
+            "usable_password": "true",
+        },
+    )
+    assert respuesta.status_code == 302
+    assert User.objects.get(username="nueva").check_password("clave-larga-de-prueba-9")
+
+
+def test_ofrece_exactamente_los_dos_permisos_de_jornada(
+    administrador: Client, crear_usuario: CrearUsuario
+) -> None:
+    import re
+
+    operador = crear_usuario("olga", Rol.OPERADOR)
+    pagina = administrador.get(f"/admin/auth/user/{operador.pk}/change/").content.decode()
+    campo = re.search(r'<select[^>]*name="user_permissions".*?</select>', pagina, re.S)
+    assert campo is not None
+    opciones = re.findall(r"<option[^>]*>([^<]*)</option>", campo.group(0))
+    assert sorted(o.split(" | ")[-1] for o in opciones) == [
+        "Puede abrir la jornada",
+        "Puede cerrar la jornada",
+    ]

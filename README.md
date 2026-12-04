@@ -10,8 +10,21 @@ backend/       Django 5.2 LTS + DRF: configuracion, accesos, dispositivos, flujo
 frontend/      SPA de tótem, pantalla y ventanilla (React + Vite, desde S2)
 tests/e2e/     Recorridos entre aplicaciones con Playwright (desde S2)
 deploy/        compose.yaml (PostgreSQL, Redis, Caddy) y Caddyfile
-docs/          Glosario y documentación de operación
+docs/          Manuales, glosario, requisitos, inventario y regresión
 ```
+
+## Documentación
+
+| Documento | Para |
+|---|---|
+| [Manual de instalación](docs/instalacion.md) | TI: servidor, HTTPS, servicios y actualización |
+| [Manual de administración](docs/administracion.md) | Administradores: catálogos, cuentas, equipos, flujos y bitácora |
+| [Manual de operación](docs/operacion.md) | Operadores y supervisores: el trabajo diario |
+| [Manual de mantenimiento](docs/mantenimiento.md) | TI: respaldo, recuperación, registros y problemas frecuentes |
+| [Plan de capacitación](docs/capacitacion.md) | Sesiones y ejercicios por rol |
+| [Requisitos y capacidad](docs/requisitos.md) | Servidor, red, navegadores, capacidad y latencia medidas |
+| [Inventario](docs/inventario.md) | Equipos y licencias |
+| [Regresión y recepción](docs/regresion.md) | Estado de CP-01 a CP-18 y PR exigidas |
 
 ## Requisitos del equipo de desarrollo
 
@@ -156,7 +169,8 @@ podman-compose -f deploy/compose.yaml restart
 ```
 
 Después, volver a iniciar Uvicorn. En el servidor del hospital, Uvicorn corre como
-servicio de systemd (se documenta en S6). Las pantallas avisan que perdieron la
+servicio de systemd (`deploy/systemd/turnos.service`, ver el
+[manual de instalación](docs/instalacion.md)). Las pantallas avisan que perdieron la
 conexión, se reconectan solas y vuelven a pedir su estado.
 
 ## Respaldo y restauración
@@ -225,6 +239,13 @@ cd tests/e2e && pnpm test
 
 Los casos del RUT viven en `tests/contratos/rut.json` y los usan las pruebas de
 ambos lados, para que la SPA y el servidor acepten exactamente lo mismo.
+
+Prueba de carga (PR-22) contra un servidor sin DEBUG en otra base; el
+procedimiento y los resultados están en [docs/requisitos.md](docs/requisitos.md):
+
+```bash
+cd backend && uv run --group carga python -m carga --help
+```
 
 Pruebas de mutación (lentas; un solo proceso porque comparten la base de pruebas):
 

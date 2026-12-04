@@ -161,3 +161,13 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
 }
+
+# Registro: advertencias y errores (con su traza) a stderr también sin DEBUG,
+# para que journalctl -u turnos.service los muestre (docs/mantenimiento.md).
+LOGGING: dict[str, Any] = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simple": {"format": "{levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"stderr": {"class": "logging.StreamHandler", "formatter": "simple"}},
+    "root": {"handlers": ["stderr"], "level": "WARNING"},
+}

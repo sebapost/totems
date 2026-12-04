@@ -3,6 +3,7 @@
 import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -27,17 +28,18 @@ def percentil(valores: list[float], p: float) -> float:
     return ordenados[max(math.ceil(p / 100 * len(ordenados)), 1) - 1]
 
 
-def resumir(medicion: Medicion) -> dict[str, dict[str, float]]:
-    resumen: dict[str, dict[str, float]] = {}
+def resumir(medicion: Medicion) -> dict[str, dict[str, Any]]:
+    """Por operación: muestras, errores con su motivo y percentiles en milisegundos."""
+    resumen: dict[str, dict[str, Any]] = {}
     for operacion in sorted(set(medicion.tiempos) | set(medicion.errores)):
         valores = medicion.tiempos.get(operacion, [])
-        fila: dict[str, float] = {
-            "n": len(valores),
-            "errores": sum(medicion.errores.get(operacion, Counter()).values()),
-        }
+        motivos = medicion.errores.get(operacion, Counter())
+        fila: dict[str, Any] = {"n": len(valores), "errores": sum(motivos.values())}
         if valores:
             for nombre, p in (("p50_ms", 50), ("p95_ms", 95), ("p99_ms", 99), ("max_ms", 100)):
                 fila[nombre] = round(percentil(valores, p) * 1000, 1)
+        if motivos:
+            fila["motivos"] = dict(sorted(motivos.items()))
         resumen[operacion] = fila
     return resumen
 

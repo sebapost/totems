@@ -38,8 +38,9 @@ def test_resumen_por_operacion_en_milisegundos() -> None:
         "p95_ms": 40.0,
         "p99_ms": 40.0,
         "max_ms": 40.0,
+        "motivos": {"503": 1},
     }
-    assert resumen["llamar"] == {"n": 0, "errores": 1}
+    assert resumen["llamar"] == {"n": 0, "errores": 1, "motivos": {"timeout": 1}}
 
 
 class TestProblemas:

@@ -5,8 +5,8 @@
 # Caddy redirige HTTP a HTTPS. No se envía HSTS: con una CA interna, un
 # certificado vencido dejaría a los equipos sin forma de continuar.
 {
-	http_port 8080
-	https_port 8443
+	http_port {$TURNOS_PUERTO_HTTP:8080}
+	https_port {$TURNOS_PUERTO_HTTPS:8443}
 }
 
 # SPA compilada en /srv/<nombre> (pnpm --dir frontend build); las rutas

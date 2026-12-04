@@ -1,10 +1,14 @@
-# Servicios de apoyo para desarrollo local (TD-04).
+# Servicios de apoyo (TD-04): PostgreSQL, Redis y el proxy HTTPS.
 # Uso: podman-compose -f deploy/compose.yaml up -d
+# En el servidor se toman del entorno POSTGRES_PASSWORD, TURNOS_SITIO y los
+# puertos (docs/instalacion.md); sin ellos quedan los valores de desarrollo.
+# restart: always + podman-restart.service los levantan al encender el equipo.
 name: turnos
 
 services:
   postgres:
     image: docker.io/library/postgres:18
+    restart: always
     environment:
       POSTGRES_DB: turnos
       POSTGRES_USER: turnos
@@ -21,6 +25,7 @@ services:
 
   redis:
     image: docker.io/library/redis:8
+    restart: always
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -30,8 +35,13 @@ services:
 
   caddy:
     image: docker.io/library/caddy:2
+    restart: always
     # Red del host: el proxy alcanza a Uvicorn en 127.0.0.1:8000.
     network_mode: host
+    environment:
+      TURNOS_SITIO: ${TURNOS_SITIO:-https://localhost:8443}
+      TURNOS_PUERTO_HTTP: ${TURNOS_PUERTO_HTTP:-8080}
+      TURNOS_PUERTO_HTTPS: ${TURNOS_PUERTO_HTTPS:-8443}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
       - ../backend/staticfiles:/srv/static:ro,Z

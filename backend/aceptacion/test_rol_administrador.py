@@ -93,7 +93,6 @@ class TestSinEscalada:
         formulario = administrador.get(f"/admin/auth/user/{operador.pk}/change/").content.decode()
         assert 'name="groups"' in formulario
         assert 'name="is_superuser"' not in formulario
-        assert 'name="user_permissions"' not in formulario
         assert 'name="is_staff"' not in formulario
 
     def test_no_modifica_a_un_superusuario(self, administrador: Client) -> None:
@@ -147,3 +146,67 @@ class TestAccionesExigenPermisoDeCambio:
         flujo = Flujo.objects.create(nombre="Hall")
         with pytest.raises(PermissionDenied):
             FlujoAdmin(Flujo, sitio.site).vista_previa(peticion_de(sin_permisos), flujo.pk)
+
+
+class TestPermisosDeJornada:
+    """El administrador habilita a un operador para abrir o cerrar la jornada, y nada más."""
+
+    def formulario(self, operador: User) -> dict[str, Any]:
+        return {
+            "username": operador.username,
+            "is_active": "on",
+            "groups": [g.pk for g in operador.groups.all()],
+            "date_joined_0": "2026-12-01",
+            "date_joined_1": "08:00:00",
+            "initial-date_joined_0": "2026-12-01",
+            "initial-date_joined_1": "08:00:00",
+        }
+
+    def test_ofrece_solo_los_permisos_de_jornada(
+        self, administrador: Client, crear_usuario: CrearUsuario
+    ) -> None:
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        pagina = administrador.get(f"/admin/auth/user/{operador.pk}/change/").content.decode()
+        assert 'name="user_permissions"' in pagina
+        assert "Puede abrir la jornada" in pagina
+        assert "Puede cerrar la jornada" in pagina
+        assert "Can delete turno" not in pagina and "Can add user" not in pagina
+
+    def test_otorga_abrir_la_jornada(
+        self, administrador: Client, crear_usuario: CrearUsuario
+    ) -> None:
+        from django.contrib.auth.models import Permission
+
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        abrir = Permission.objects.get(codename="abrir_jornada")
+        datos = self.formulario(operador) | {"user_permissions": [abrir.pk]}
+
+        respuesta = administrador.post(f"/admin/auth/user/{operador.pk}/change/", datos)
+
+        assert respuesta.status_code == 302, respuesta.content.decode()[:2000]
+        assert User.objects.get(pk=operador.pk).has_perm("atencion.abrir_jornada")
+
+    def test_no_otorga_otro_permiso(
+        self, administrador: Client, crear_usuario: CrearUsuario
+    ) -> None:
+        from django.contrib.auth.models import Permission
+
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        borrar = Permission.objects.get(codename="delete_turno")
+        datos = self.formulario(operador) | {"user_permissions": [borrar.pk]}
+
+        administrador.post(f"/admin/auth/user/{operador.pk}/change/", datos)
+
+        assert not User.objects.get(pk=operador.pk).has_perm("turnos.delete_turno")
+
+    def test_conserva_los_que_otorgo_un_superusuario(
+        self, administrador: Client, crear_usuario: CrearUsuario
+    ) -> None:
+        from django.contrib.auth.models import Permission
+
+        operador = crear_usuario("olga", Rol.OPERADOR)
+        operador.user_permissions.add(Permission.objects.get(codename="view_evento"))
+
+        administrador.post(f"/admin/auth/user/{operador.pk}/change/", self.formulario(operador))
+
+        assert User.objects.get(pk=operador.pk).has_perm("auditoria.view_evento")

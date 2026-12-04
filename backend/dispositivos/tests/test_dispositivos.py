@@ -107,3 +107,31 @@ def test_el_encabezado_del_equipo_prevalece_sobre_una_sesion_abierta(
     respuesta = cliente.get("/api/dispositivos/yo/")
     assert respuesta.status_code == 200
     assert respuesta.json()["id"] == dispositivo.pk
+
+
+class TestAltaDesdeElAdmin:
+    def alta(self, nombre: str = "Tótem urgencia", tipo: str = "totem") -> tuple[int, str]:
+        admin = APIClient()
+        admin.force_login(User.objects.create_superuser("admin", password="x"))
+        respuesta = admin.post(
+            "/admin/dispositivos/dispositivo/add/", {"nombre": nombre, "tipo": tipo}
+        )
+        assert respuesta.status_code == 200
+        assert "no-store" in respuesta["Cache-Control"]
+        dispositivo = Dispositivo.objects.get(nombre=nombre)
+        return dispositivo.pk, respuesta.context["token"]
+
+    def test_el_token_mostrado_identifica_al_equipo(self) -> None:
+        id_totem, token = self.alta()
+        assert equipo(token).get("/api/dispositivos/yo/").json()["id"] == id_totem
+
+    def test_el_token_no_se_vuelve_a_mostrar(self) -> None:
+        id_totem, token = self.alta()
+        admin = APIClient()
+        admin.force_login(User.objects.get(username="admin"))
+        for url in (
+            "/admin/dispositivos/dispositivo/",
+            f"/admin/dispositivos/dispositivo/{id_totem}/change/",
+        ):
+            assert token not in admin.get(url).content.decode()
+        assert token not in str(dict(admin.session))

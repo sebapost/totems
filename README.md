@@ -130,8 +130,9 @@ llama y registra la atención; la pantalla del laboratorio muestra el llamado.
    ventanillas con los servicios que atienden.
 2. Crear las cuentas individuales, asignarles su grupo (`operador`, `supervisor` o
    `administrador`) y crear las autorizaciones de puesto de cada operador.
-3. Registrar cada tótem y pantalla. El token se muestra una sola vez y se configura
-   en el equipo:
+3. Registrar cada tótem y pantalla en el admin (*Dispositivos → Añadir*) o con el
+   comando. El token se muestra una sola vez al guardar y se configura en el equipo;
+   solo se guarda su huella, así que si se pierde hay que revocar y registrar de nuevo:
 
    ```bash
    cd backend && uv run python manage.py registrar_dispositivo "Tótem hall" totem

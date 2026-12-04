@@ -38,9 +38,11 @@ def test_los_listados_muestran_cada_registro(
     assert texto in respuesta.content.decode()
 
 
-def test_un_equipo_no_se_da_de_alta_desde_el_admin(admin: APIClient) -> None:
-    # El alta entrega un token que solo muestra el comando registrar_dispositivo.
-    assert admin.get("/admin/dispositivos/dispositivo/add/").status_code == 403
+def test_el_alta_de_equipo_no_pide_el_token(admin: APIClient) -> None:
+    # El token lo genera el servidor y se muestra una sola vez al guardar.
+    formulario = admin.get("/admin/dispositivos/dispositivo/add/").content.decode()
+    assert 'name="nombre"' in formulario
+    assert "huella_token" not in formulario
 
 
 @pytest.mark.parametrize("ruta", ["turnos/turno", "auditoria/evento", "atencion/jornada"])

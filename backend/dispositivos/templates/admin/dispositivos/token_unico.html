@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Equipo registrado: {{ dispositivo }}</h1>
+<p><strong>Copie este token ahora y configúrelo en el equipo. No se volverá a mostrar.</strong></p>
+<p><code style="font-size:1.3em;user-select:all">{{ token }}</code></p>
+<p>Si se pierde, revoque el equipo y registre uno nuevo.</p>
+<p><a class="button" href="{% url 'admin:dispositivos_dispositivo_changelist' %}">Volver al listado</a></p>
+{% endblock %}

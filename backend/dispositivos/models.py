@@ -20,6 +20,12 @@ def _huella(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def nuevo_token() -> tuple[str, str]:
+    """Devuelve (token, huella). El token se entrega una vez; solo la huella se guarda."""
+    token = secrets.token_urlsafe(32)
+    return token, _huella(token)
+
+
 class Dispositivo(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     tipo = models.CharField(max_length=10, choices=TipoDispositivo.choices)
@@ -56,8 +62,8 @@ class Dispositivo(models.Model):
     @classmethod
     def registrar(cls, nombre: str, tipo: TipoDispositivo) -> tuple["Dispositivo", str]:
         """Crea el equipo y devuelve su token. El token no se puede recuperar después."""
-        token = secrets.token_urlsafe(32)
-        return cls.objects.create(nombre=nombre, tipo=tipo, huella_token=_huella(token)), token
+        token, huella = nuevo_token()
+        return cls.objects.create(nombre=nombre, tipo=tipo, huella_token=huella), token
 
     @classmethod
     def autenticar(cls, token: str) -> "Dispositivo | None":

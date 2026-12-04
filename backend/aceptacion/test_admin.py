@@ -84,3 +84,29 @@ def test_el_listado_de_equipos_muestra_su_conexion(admin: APIClient) -> None:
 
     assert contenido.count("En línea") == 1
     assert contenido.count("Nunca se ha conectado") == 1
+
+
+class TestAltaDeEquipo:
+    def alta(self, admin: APIClient, **datos: str) -> str:
+        respuesta = admin.post("/admin/dispositivos/dispositivo/add/", datos)
+        assert respuesta.status_code == 200
+        return str(respuesta.content.decode())
+
+    def test_la_pagina_del_token_tiene_titulo(self, admin: APIClient) -> None:
+        pagina = self.alta(admin, nombre="Tótem urgencia", tipo="totem")
+        assert "<title>Equipo registrado | " in pagina
+
+    def test_una_pantalla_con_flujo_explica_el_motivo(
+        self, admin: APIClient, escenario: Escenario
+    ) -> None:
+        from flujos.models import Flujo
+
+        flujo = Flujo.objects.create(nombre="Hall")
+        pagina = self.alta(admin, nombre="Pantalla sala 2", tipo="pantalla", flujo=str(flujo.pk))
+        assert "Solo un tótem puede tener flujo." in pagina
+        assert not Dispositivo.objects.filter(nombre="Pantalla sala 2").exists()
+
+
+def test_el_listado_de_equipos_rotula_la_ultima_comunicacion(admin: APIClient) -> None:
+    Dispositivo.registrar("Tótem hall", TipoDispositivo.TOTEM)
+    assert "Última comunicación" in admin.get("/admin/dispositivos/dispositivo/").content.decode()

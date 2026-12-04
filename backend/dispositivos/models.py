@@ -41,7 +41,11 @@ class Dispositivo(models.Model):
     )
     registrado_en = models.DateTimeField(auto_now_add=True)
     ultima_comunicacion = models.DateTimeField(
-        null=True, blank=True, editable=False, help_text="Última solicitud o conexión del equipo."
+        "última comunicación",
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="Última solicitud o conexión del equipo.",
     )
 
     class Meta:
@@ -53,6 +57,7 @@ class Dispositivo(models.Model):
             models.CheckConstraint(
                 condition=models.Q(flujo__isnull=True) | models.Q(tipo=TipoDispositivo.TOTEM),
                 name="solo_totems_con_flujo",
+                violation_error_message="Solo un tótem puede tener flujo.",
             ),
         ]
 
